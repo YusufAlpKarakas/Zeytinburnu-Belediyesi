@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "zeytinburnu",
+    "slug": "zeytinburnu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "scheme": "com.talhaakin.zeytinburnu",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCalendarsUsageDescription": "Takvime erişim izni gereklidir.",
+        "NSRemindersUsageDescription": "Hatırlatıcılara erişim izni gereklidir.",
+        "NSHealthShareUsageDescription": "Uygulamamız adım sayınızı takip etmek için sağlık verilerinize erişime ihtiyaç duyar.",
+        "NSHealthUpdateUsageDescription": "Uygulamamız sağlık verilerinizi kaydetmek için HealthKit'e yazma iznine ihtiyaç duyar."
+      },
+      "bundleIdentifier": "com.talhaakin.zeytinburnu",
+      "usesHealthKit": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "package": "com.talhaakin.zeytinburnu",
+      "googleServicesFile" : "./android/app/google-services.json"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fontDefinitions": [
+            {
+              "fontFamily": "Montserrat-Regular",
+              "file": "./assets/fonts/Montserrat-Regular.ttf"
+            }
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f3f57404-d59d-4b33-bc6b-2034c00a46ae"
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+# node modules hariç tutulmaz, EAS kendi yükler
+node_modules
+*.log
+*.zip
+*.tar.gz
+
+# Git klasörü
+.git
+.gitignore
+
+# IDE klasörleri
+.vscode
+.idea
+
+# macOS / Windows sistem dosyaları
+.DS_Store
+Thumbs.db
+
+# Build çıktıları
+build
+dist
+android/app/build
+ios/build
+
+# Test dosyaları
+__tests__/
+*.spec.js
+*.test.js
+
+# Expo Preview QR çıktıları
+.expo/
+.expo-shared/
+
+# Diğer büyük medya dosyaları
+assets/videos/
+assets/raw/
