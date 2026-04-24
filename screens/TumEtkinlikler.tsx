@@ -75,14 +75,27 @@ export default function SimpleScreen({ navigation }) {
     const [imageLoading, setImageLoading] = useState(false);
     const [fontsLoaded, setFontsLoaded] = useState(false);
 
-    useEffect(() => {
-        fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/etkinlikler')
-            .then(res => res.json())
-            .then(etkinlikler => {
-                setEtkinlikler(etkinlikler.veri || []);
-            })
-            .catch(err => console.error('Haberler API hatası:', err));
-    }, []);
+useEffect(() => {
+    fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/etkinlikler')
+        .then(res => res.json())
+        .then(etkinlikler => {
+            const bugun = new Date(); // Dinamik olarak bugünün tarihi
+
+            // Tarihi DD.MM.YYYY formatında olan etkinlikleri filtrele
+            const filtrelenmis = (etkinlikler.veri || []).filter((etkinlik: Etkinlik) => {
+                const [gun, ay, yil] = etkinlik.tarih.split(".");
+                const etkinlikTarihi = new Date(parseInt(yil), parseInt(ay) - 1, parseInt(gun));
+
+                // sadece bugünden sonrası veya bugünkü etkinlikler
+                return etkinlikTarihi >= bugun;
+            });
+
+            setEtkinlikler(filtrelenmis);
+        })
+        .catch(err => console.error('Haberler API hatası:', err));
+}, []);
+
+
 
     const openHaber = (index: number) => {
         navigation.navigate("Haberler", { haber: etkinlikler[index] });
@@ -91,7 +104,7 @@ export default function SimpleScreen({ navigation }) {
     return (
         <View style={styles.container}>
             <View style={{
-                height: Platform.OS === "android" ? 70 : 100,
+                height: Platform.OS === "android" ? 90 : 100,
                 paddingTop: Platform.OS === 'android' ? 30 : 40,
                 width: "100%",
                 paddingHorizontal: 20,
@@ -111,69 +124,85 @@ export default function SimpleScreen({ navigation }) {
                 <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 18 }}>Etkinlikler</Text>
             </View>
 
-            <ScrollView
-                bounces={false}
-                overScrollMode="never"
-                contentContainerStyle={{ alignItems: 'center', paddingVertical: 10 }}
-                showsVerticalScrollIndicator={false}
+<ScrollView
+  bounces={false}
+  overScrollMode="never"
+  contentContainerStyle={{ alignItems: 'center', paddingVertical: 10 }}
+  showsVerticalScrollIndicator={false}
+>
+  <View style={{ width: '100%', alignItems: 'center' }}>
+    {etkinlikleriGrupla(etkinlikler).length === 0 ? (
+      <Text
+        style={{
+          fontSize: 16,
+          fontFamily: 'Montserrat-Regular',
+          color: 'gray',
+          marginTop: 50,
+          textAlign: 'center',
+        }}
+      >
+        Şu anda görüntülenecek etkinlik bulunmamaktadır.
+      </Text>
+    ) : (
+      etkinlikleriGrupla(etkinlikler).map(([ayGrubu, grupEtkinlikleri], idx) => (
+        <View key={idx} style={{ width: '100%', marginBottom: 20 }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontFamily: 'Montserrat-Bold',
+              marginBottom: 10,
+              color: 'black',
+              marginLeft: 20,
+            }}
+          >
+            {ayGrubu}
+          </Text>
+
+          {grupEtkinlikleri.map((item, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => navigation.navigate("etkinliklerDetay", { etkinlik: item })}
+              style={{ alignItems: 'center', paddingHorizontal: 20 }}
             >
-                <View style={{ width: '100%', alignItems: 'center' }}>
-                    {etkinlikleriGrupla(etkinlikler).map(([ayGrubu, grupEtkinlikleri], idx) => (
-                        <View key={idx} style={{ width: '100%', marginBottom: 20 }}>
-
-                            <Text
-                                style={{
-                                    fontSize: 18,
-                                    fontFamily: 'Montserrat-Bold',
-                                    marginBottom: 10,
-                                    color: 'black',
-                                    marginLeft:20
-                                }}
-                            >
-                                {ayGrubu}
-                            </Text>
-
-                            {grupEtkinlikleri.map((item, index) => (
-                                <TouchableOpacity
-                                    key={index}
-                                    onPress={() => navigation.navigate("etkinliklerDetay", { etkinlik: item })}
-                                    style={{ alignItems: 'center' , paddingHorizontal:20}}
-                                >
-                                    <View style={styles.haberCard}>
-                                        <Image
-                                            source={
-                                                !error && item.resim
-                                                    ? { uri: item.resim }
-                                                    : require('../assets/placeholder.jpg')
-                                            }
-                                            style={styles.haberPic}
-                                            onError={() => setError(true)}
-                                        />
-                                        <View style={{ flexDirection: "column", width:200 }}>
-                                            <Text style={{
-                                                color: 'black',
-                                                fontFamily: 'Montserrat-Bold',
-                                                fontSize: 16,
-                                              
-                                            }}>
-                                                {item.baslik}
-                                            </Text>
-                                            <Text style={{
-                                                color: 'rgba(0, 0, 0, 0.4)',
-                                                fontFamily: 'Montserrat-Regular',
-                                                fontSize: 14,
-
-                                            }}>
-                                                {item.etkinlik_tarihi}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    ))}
+              <View style={styles.haberCard}>
+                <Image
+                  source={
+                    !error && item.resim
+                      ? { uri: item.resim }
+                      : require('../assets/placeholder.jpg')
+                  }
+                  style={styles.haberPic}
+                  onError={() => setError(true)}
+                />
+                <View style={{ flexDirection: "column", width: 200 }}>
+                  <Text
+                    style={{
+                      color: 'black',
+                      fontFamily: 'Montserrat-Bold',
+                      fontSize: 16,
+                    }}
+                  >
+                    {item.baslik}
+                  </Text>
+                  <Text
+                    style={{
+                      color: 'rgba(0, 0, 0, 0.4)',
+                      fontFamily: 'Montserrat-Regular',
+                      fontSize: 14,
+                    }}
+                  >
+                    {item.etkinlik_tarihi}
+                  </Text>
                 </View>
-            </ScrollView>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ))
+    )}
+  </View>
+</ScrollView>
+
         </View>
     );
 }

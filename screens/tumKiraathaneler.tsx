@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width } = Dimensions.get('window');
 const { height } = Dimensions.get('window');
-export default function SimpleScreen({ navigation }) {
+export default function tumKiraathaneler({ navigation }) {
     const Stack = createNativeStackNavigator();
     const [error, setError] = useState(false);
     const progress = useRef(new Animated.Value(0)).current;
@@ -80,25 +80,25 @@ export default function SimpleScreen({ navigation }) {
         <View style={styles.container}>
 
             <View style={{
-                            height: Platform.OS === "android" ? 70 : 100,
-                            paddingTop: Platform.OS === 'android' ? 30 : 40,
-                            width: "100%",
-                            paddingHorizontal: 20,
-                            flexDirection: "row",
-                            shadowColor: '#000',
-                            shadowOffset: { width: 0, height: 2 },
-                            shadowOpacity: 0.25,
-                            shadowRadius: 4,
-                            elevation: 6,
-                            zIndex: 1,
-                            backgroundColor: "#fbfbfb",
-                            alignItems: "center"
-                        }}>
-                            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                                <Text style={styles.backText}><Icon name="arrow-left" size={20} color="black" /></Text>
-                            </TouchableOpacity>
-                            <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 18 }}>Millet Kıraathaneleri</Text>
-                        </View>
+                height: Platform.OS === "android" ? 90 : 100,
+                paddingTop: Platform.OS === 'android' ? 30 : 40,
+                width: "100%",
+                paddingHorizontal: 20,
+                flexDirection: "row",
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.25,
+                shadowRadius: 4,
+                elevation: 6,
+                zIndex: 1,
+                backgroundColor: "#fbfbfb",
+                alignItems: "center"
+            }}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+                    <Text style={styles.backText}><Icon name="arrow-left" size={20} color="black" /></Text>
+                </TouchableOpacity>
+                <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 18 }}>Millet Kıraathaneleri</Text>
+            </View>
             <ScrollView style={styles.kiraathaneler}>
 
 
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         padding: 10,
         marginTop: 5,
-        minHeight: 200, 
+        minHeight: 200,
     },
     haberPicContainer: {
         width: "100%",

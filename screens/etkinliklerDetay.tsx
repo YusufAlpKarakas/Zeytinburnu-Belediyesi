@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
   },
   header: {
-    height: Platform.OS === 'android' ? 70 : 100,
+    height: Platform.OS === 'android' ? 90 : 100,
     paddingTop: Platform.OS === 'android' ? 30 : 40,
     width: '100%',
     paddingHorizontal: 20,

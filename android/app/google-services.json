@@ -14,14 +14,6 @@
       },
       "oauth_client": [
         {
-          "client_id": "855163447881-1f7rpaog6c216rg99mdbbcrple209lf6.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.talhaakin.zeytinburnu",
-            "certificate_hash": "f8cae8176c6128a06dfd13fd0a2d4fee004513b3"
-          }
-        },
-        {
           "client_id": "855163447881-42v0in1dml3v106f0mmq80p76sr847sh.apps.googleusercontent.com",
           "client_type": 3
         }

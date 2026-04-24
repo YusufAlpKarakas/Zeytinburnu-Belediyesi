@@ -17,7 +17,8 @@ import {
     TouchableWithoutFeedback,
     Button,
     Keyboard,
-    Linking 
+    Linking ,
+    Alert
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import RenderHTML from 'react-native-render-html';
@@ -33,25 +34,10 @@ const stripHtmlTags = (html) => {
 
 export default function BelediyeBaskani() {
     const navigation = useNavigation();
-    const [data, setData] = useState<any>(null);
+
+    const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    const stripHtmlTags = (html) => {
-        if (typeof html !== 'string') return '';
-
-        const withoutTags = html.replace(/<[^>]*>?/gm, ''); // HTML tag'lerini temizleme
-        const decoded = decode(withoutTags); // HTML karakterlerini çözme
-
-        return decoded.split('\n').map((line, index) => (
-            <Text key={index} style={{ marginBottom: 15, fontSize: 16, lineHeight: 24, fontFamily: "Montserrat-Regular" }}>
-                {line.trim()}
-            </Text>
-        ));
-    };
-
-
-    const onClose = () => setModalVisible(false);
+    const [error, setError] = useState(null);
 
     const [modalVisible, setModalVisible] = useState(false);
     const [name, setName] = useState("");
@@ -60,53 +46,96 @@ export default function BelediyeBaskani() {
     const [email, setEmail] = useState("");
     const [message, setMessage] = useState("");
 
-    const handleSend = () => {
-    
-        console.log({ name, subject, phone, email, message });
-        onClose();
+    const stripHtmlTags = (html) => {
+        if (typeof html !== 'string') return '';
+        const withoutTags = html.replace(/<[^>]*>?/gm, '');
+        const decoded = decode(withoutTags);
+        return decoded.split('\n').map((line, index) => (
+            <Text key={index} style={{ marginBottom: 15, fontSize: 16, lineHeight: 24, fontFamily: "Montserrat-Regular" }}>
+                {line.trim()}
+            </Text>
+        ));
     };
 
-    const handleChange = (key: string, value: string) => {
-        setForm({ ...form, [key]: value });
-    };
+const openModal = () => {
+    setName("");
+    setSubject("");
+    setPhone("");
+    setEmail(""); // boş bırak
+    setMessage("");
+    setModalVisible(true);
+};
 
-    const handleSubmit = () => {
-        console.log('Form:', form);
-        setModalVisible(false);
-    };
+
+    const onClose = () => setModalVisible(false);
+
+const handleSend = async () => {
+  if (!name || !subject || !message) {
+    Alert.alert("Hata", "Lütfen gerekli alanları doldurun.");
+    return;
+  }
+
+  try {
+    const response = await fetch("https://api.zeytinburnu.bel.tr:17443/v1/baskan/mesaj", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        adi: name,
+        email: email,
+        telefon: phone,
+        konu: subject,
+        mesaj: message,
+      }),
+    });
+
+    const result = await response.json();
+    console.log("API cevabı:", result);
+
+    if (result.hata === 0) {
+      Alert.alert("Başarılı", "Mesajınız iletildi!");
+      setModalVisible(false);
+    } else {
+      Alert.alert("Hata", result.hata_mesaj || "Mesaj gönderilemedi.");
+    }
+  } catch (error) {
+    console.error("Mesaj gönderme hatası:", error);
+    Alert.alert("Hata", "Sunucuya bağlanılamıyor.");
+  }
+};
+
+
+
+
+
 
     const sites = [
-
         {
             name: 'Facebook',
-            appUrl: 'fb://',
             webUrl: 'https://tr-tr.facebook.com/omerrarisoy/',
             iconName: 'facebook',
             iconColor: '#3b5998',
         },
         {
             name: 'Instagram',
-            appUrl: 'instagram://',
             webUrl: 'https://www.instagram.com/omerrarisoy/',
             iconName: 'instagram',
             iconColor: '#C13584',
         },
         {
             name: 'X',
-            appUrl: 'twitter://',
             webUrl: 'https://twitter.com/omerrarisoy',
             iconName: 'twitter',
             iconColor: '#1DA1F2',
         },
         {
             name: 'YouTube',
-            appUrl: 'youtube://',
             webUrl: 'https://www.youtube.com/channel/UC5THfSLTIUGXl91_OPDk5GA',
             iconName: 'youtube',
             iconColor: '#FF0000',
         },
     ];
-
 
     useEffect(() => {
         fetch('https://api.zeytinburnu.bel.tr:17443/v1/baskan/index')
@@ -119,8 +148,6 @@ export default function BelediyeBaskani() {
                     const jsonStart = text.indexOf('{');
                     const cleaned = text.substring(jsonStart);
                     const json = JSON.parse(cleaned);
-
-
 
                     if (json.hata === 0 && json.veri.length > 0) {
                         setData(json.veri[0]);
@@ -141,21 +168,19 @@ export default function BelediyeBaskani() {
             });
     }, []);
 
+    if (loading) return <ActivityIndicator size="large" style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }} />;
+    if (error) return <Text style={{ color: 'red', padding: 20 }}>{error}</Text>;
 
-
-    if (loading) return <ActivityIndicator size="large" style={styles.loader} />;
-    if (error) return <Text style={styles.error}>{error}</Text>;
+    const openLink = (url) => {
+        Linking.openURL(url).catch(err => console.error("Link açılamadı:", err));
+    };
 
     return (
-        <View style={styles.container}>
-
-
-
-            <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+            <TouchableOpacity style={styles.fab} onPress={openModal}>
                 <Text style={styles.fabText}>Başkana Ulaş</Text>
                 <Icon name="send" color={"white"} size={20} />
             </TouchableOpacity>
-
 
             {/* Üst Başlık */}
             <View style={styles.header}>
@@ -177,30 +202,22 @@ export default function BelediyeBaskani() {
                     <Text style={{ fontFamily: "Montserrat-Bold", fontSize: 24, paddingBottom: 5 }}>{data.baslik}</Text>
                     <Text style={{ fontFamily: "Montserrat-Bold", fontSize: 16, paddingBottom: 40, color: "grey" }}>{data.alt_baslik}</Text>
                     <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 16, paddingBottom: 10, color: "grey" }}>Sosyal Medya Hesapları</Text>
-                    <View style={{ flexDirection: "row", alignItems: "flex-start", }}>
-
-                        {sites.map(({ name, webUrl, iconName }, i) => (
+                    <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+                        {sites.map(({ webUrl, iconName }, i) => (
                             <TouchableOpacity
                                 key={i}
-                                onPress={() => openLink(webUrl)}  // sadece webUrl
+                                onPress={() => openLink(webUrl)}
                                 style={styles.siteButton}
                             >
                                 <Icon name={iconName} size={30} color={"grey"} />
                             </TouchableOpacity>
                         ))}
                     </View>
-
                 </View>
-
 
                 <View style={styles.separator} />
 
-
-                <View style={{
-                    width: width,
-                    paddingHorizontal: 20,
-                    paddingVertical: 20,
-                }}>
+                <View style={{ width: width, paddingHorizontal: 20, paddingVertical: 20 }}>
                     <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 16, paddingBottom: 10, color: "grey" }}>Başkana Yaz</Text>
                     <TouchableOpacity onPress={() => Linking.openURL(`mailto:${data.email.title?.trim()}`)}>
                         <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -212,11 +229,7 @@ export default function BelediyeBaskani() {
 
                 <View style={styles.separator} />
 
-                <View style={{
-                    width: width,
-                    paddingHorizontal: 20,
-                    paddingVertical: 20,
-                }}>
+                <View style={{ width: width, paddingHorizontal: 20, paddingVertical: 20 }}>
                     <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 16, paddingBottom: 10, color: "grey" }}>Websitesi</Text>
                     <TouchableOpacity onPress={() => Linking.openURL(data.web.url)}>
                         <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -228,21 +241,14 @@ export default function BelediyeBaskani() {
 
                 <View style={styles.separator} />
 
-                <View style={{
-                    width: width,
-                    paddingHorizontal: 20,
-                    paddingTop: 20,
-                }}>
+                <View style={{ width: width, paddingHorizontal: 20, paddingTop: 20 }}>
                     <View>
                         {stripHtmlTags(data?.ozgecmis.icerik)}
                     </View>
                 </View>
-
-
             </ScrollView>
 
-
-
+            {/* Modal */}
             <Modal visible={modalVisible} animationType="slide" transparent={true}>
                 <KeyboardAvoidingView
                     style={styles.modalContainer}
@@ -257,7 +263,6 @@ export default function BelediyeBaskani() {
                                 <Text>Ad Soyad</Text>
                                 <TextInput
                                     style={styles.input}
-
                                     value={name}
                                     onChangeText={setName}
                                     returnKeyType="next"
@@ -296,11 +301,11 @@ export default function BelediyeBaskani() {
                                     returnKeyType="done"
                                 />
 
-                                <View style={{ marginTop: 10 }}>
+                                <View style={{ marginTop: 10, marginHorizontal: 50 }}>
                                     <Button title="Gönder" onPress={handleSend} />
                                 </View>
 
-                                <View style={{ marginTop: 10 }}>
+                                <View style={{ marginTop: 10, marginHorizontal: 50 }}>
                                     <Button title="Kapat" color="red" onPress={onClose} />
                                 </View>
                             </ScrollView>
@@ -309,9 +314,6 @@ export default function BelediyeBaskani() {
                 </KeyboardAvoidingView>
             </Modal>
         </View>
-
-
-
     );
 }
 
@@ -323,7 +325,7 @@ const styles = StyleSheet.create({
 
     },
     header: {
-        height: Platform.OS === 'android' ? 70 : 100,
+        height: Platform.OS === 'android' ? 90 : 100,
         paddingTop: Platform.OS === 'android' ? 30 : 30,
         paddingHorizontal: 20,
         flexDirection: 'row',
@@ -425,7 +427,7 @@ const styles = StyleSheet.create({
     fab: {
         flexDirection: "row",
         position: 'absolute',
-        bottom: 30,
+        bottom: 40,
         right: 20,
         backgroundColor: "rgb(141, 141, 141)",
         paddingVertical: 12,

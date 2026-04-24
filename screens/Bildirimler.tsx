@@ -1,8 +1,18 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Platform,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Swipeable } from 'react-native-gesture-handler';
 
 // Bildirimlerin saklanacağı AsyncStorage anahtarı
 const NOTIFICATIONS_STORAGE_KEY = '@app_notifications';
@@ -18,25 +28,32 @@ export default function Bildirimler() {
     setLoading(true);
     setError(null);
     try {
-      const storedNotifications = await AsyncStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+      const storedNotifications = await AsyncStorage.getItem(
+        NOTIFICATIONS_STORAGE_KEY
+      );
       if (storedNotifications) {
-        
         try {
           const parsedNotifications = JSON.parse(storedNotifications);
           // Tarihleri Date objesine dönüştür ve en yeniden en eskiye sıralama
           const sortedNotifications = parsedNotifications
-            .map(notif => ({ ...notif, date: new Date(notif.date) }))
+            .map((notif) => ({ ...notif, date: new Date(notif.date) }))
             .sort((a, b) => b.date.getTime() - a.date.getTime());
           setNotifications(sortedNotifications);
         } catch (parseError) {
-          console.error("Bildirimler: AsyncStorage'dan okunan JSON parse edilemedi:", parseError);
-          setError("Bildirimler yüklenirken bir sorun oluştu.");
-          await AsyncStorage.removeItem(NOTIFICATIONS_STORAGE_KEY); 
+          console.error(
+            "Bildirimler: AsyncStorage'dan okunan JSON parse edilemedi:",
+            parseError
+          );
+          setError('Bildirimler yüklenirken bir sorun oluştu.');
+          await AsyncStorage.removeItem(NOTIFICATIONS_STORAGE_KEY);
         }
       }
     } catch (e) {
-      console.error("Bildirimler: AsyncStorage'dan bildirimler yüklenirken hata:", e);
-      setError("Bildirimler yüklenirken bir sorun oluştu.");
+      console.error(
+        "Bildirimler: AsyncStorage'dan bildirimler yüklenirken hata:",
+        e
+      );
+      setError('Bildirimler yüklenirken bir sorun oluştu.');
     } finally {
       setLoading(false);
     }
@@ -46,74 +63,87 @@ export default function Bildirimler() {
   useFocusEffect(
     useCallback(() => {
       loadNotifications();
-      return () => {
-
-      };
+      return () => {};
     }, [loadNotifications])
   );
 
-  // Bildirime tıklandığında ilgili sayfaya yönlendirme
+  // Bildirime tıklandığında Home sayfasına yönlendirme
   const handleNotificationPress = async (notification) => {
-    if (notification.data && notification.data.screen) {
-      const { screen, id } = notification.data;
-      
-  
-      try {
-        navigation.navigate(screen, { id: id });
-        // Bildirim okunduktan sonra listeden kaldır
-        deleteNotification(notification.id);
-      } catch (e) {
-        console.error(`Bildirim navigasyon hatası: ${screen} sayfasına ID ${id} ile gidilemedi.`, e);
-        Alert.alert("Navigasyon Hatası", "İlgili sayfaya yönlendirilemedi.");
-      }
-    } else {
-      Alert.alert("Bilgi Eksik", "Bu bildirim için yönlendirilecek sayfa bilgisi bulunamadı.");
+    try {
+      navigation.navigate('Home');
+    } catch (e) {
+      console.error('Home sayfasına yönlendirme hatası:', e);
+      Alert.alert('Hata', 'Home sayfasına yönlendirilemedi.');
     }
   };
 
   // Bildirimi silme fonksiyonu
   const deleteNotification = async (notificationId) => {
     Alert.alert(
-      "Bildirimi Sil",
-      "Bu bildirimi silmek istediğinizden emin misiniz?",
+      'Bildirimi Sil',
+      'Bu bildirimi silmek istediğinizden emin misiniz?',
       [
+        { text: 'İptal', style: 'cancel' },
         {
-          text: "İptal",
-          style: "cancel"
-        },
-        {
-          text: "Sil",
+          text: 'Sil',
           onPress: async () => {
             try {
-              const updatedNotifications = notifications.filter(notif => notif.id !== notificationId);
+              const updatedNotifications = notifications.filter(
+                (notif) => notif.id !== notificationId
+              );
               setNotifications(updatedNotifications);
-              await AsyncStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(updatedNotifications));
+              await AsyncStorage.setItem(
+                NOTIFICATIONS_STORAGE_KEY,
+                JSON.stringify(updatedNotifications)
+              );
               console.log(`Bildirim silindi: ${notificationId}`);
             } catch (e) {
-              console.error("Bildirim silinirken hata:", e);
-              Alert.alert("Hata", "Bildirim silinemedi.");
+              console.error('Bildirim silinirken hata:', e);
+              Alert.alert('Hata', 'Bildirim silinemedi.');
             }
-          }
-        }
+          },
+        },
       ]
     );
   };
 
-  const renderNotificationItem = ({ item }) => (
-    <TouchableOpacity 
-      style={styles.notificationItem} 
-      onPress={() => handleNotificationPress(item)}
-      onLongPress={() => deleteNotification(item.id)} // Uzun basarak silme
+  // Sağ kaydırma ile silme butonu
+  const renderRightActions = (progress, dragX, notificationId) => (
+    <TouchableOpacity
+      onPress={() => deleteNotification(notificationId)}
+      style={styles.swipeDeleteButton}
     >
-      <View style={styles.notificationContent}>
-        <Text style={styles.notificationTitle}>{item.title}</Text>
-        <Text style={styles.notificationBody}>{item.body}</Text>
-        <Text style={styles.notificationDate}>{item.date.toLocaleString()}</Text>
-      </View>
-      <TouchableOpacity onPress={() => deleteNotification(item.id)} style={styles.deleteButton}>
-        <Icon name="close-circle" size={24} color="#e74c3c" />
-      </TouchableOpacity>
+      <Icon name="trash-can" size={28} color="#fff" />
     </TouchableOpacity>
+  );
+
+  const renderNotificationItem = ({ item }) => (
+    <Swipeable
+      renderRightActions={(progress, dragX) =>
+        renderRightActions(progress, dragX, item.id)
+      }
+    >
+      <View style={styles.notificationItem}>
+        <TouchableOpacity
+          style={styles.notificationContent}
+          onPress={() => handleNotificationPress(item)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.notificationTitle}>{item.title}</Text>
+          <Text style={styles.notificationBody}>{item.body}</Text>
+          <Text style={styles.notificationDate}>
+            {new Date(item.date).toLocaleString()}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => deleteNotification(item.id)}
+          style={styles.inlineDeleteButton}
+        >
+          <Icon name="close-circle" size={24} color="#e74c3c" />
+        </TouchableOpacity>
+      </View>
+    </Swipeable>
   );
 
   if (loading) {
@@ -129,7 +159,10 @@ export default function Bildirimler() {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>Hata: {error}</Text>
-        <TouchableOpacity onPress={loadNotifications} style={styles.retryButton}>
+        <TouchableOpacity
+          onPress={loadNotifications}
+          style={styles.retryButton}
+        >
           <Text style={styles.retryButtonText}>Tekrar Dene</Text>
         </TouchableOpacity>
       </View>
@@ -139,8 +172,13 @@ export default function Bildirimler() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Text style={styles.backText}><Icon name="arrow-left" size={20} color="black" /></Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+        >
+          <Text style={styles.backText}>
+            <Icon name="arrow-left" size={20} color="black" />
+          </Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Bildirimlerim</Text>
       </View>
@@ -154,7 +192,9 @@ export default function Bildirimler() {
         <FlatList
           data={notifications}
           renderItem={renderNotificationItem}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item, index) =>
+            item.id?.toString() ?? index.toString()
+          }
           contentContainerStyle={styles.flatListContent}
           showsVerticalScrollIndicator={false}
         />
@@ -164,12 +204,9 @@ export default function Bildirimler() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f0f2f5',
-  },
+  container: { flex: 1, backgroundColor: '#f0f2f5' },
   header: {
-    height: Platform.OS === 'android' ? 70 : 100,
+    height: Platform.OS === 'android' ? 90 : 100,
     paddingTop: Platform.OS === 'android' ? 30 : 40,
     width: '100%',
     paddingHorizontal: 20,
@@ -188,18 +225,15 @@ const styles = StyleSheet.create({
     fontFamily: 'Montserrat-Bold',
     color: 'black',
     fontSize: 18,
-    flexDirection: 'row',
   },
-  headerTitle: {
-    fontFamily: 'Montserrat-Regular',
-    fontSize: 18,
-  },
+  headerTitle: { fontFamily: 'Montserrat-Regular', fontSize: 18 },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#fff',
   },
+  messageText: { marginTop: 10, fontFamily: 'Montserrat-Regular' },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -219,10 +253,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 5,
   },
-  retryButtonText: {
-    color: '#fff',
-    fontFamily: 'Montserrat-Bold',
-  },
+  retryButtonText: { color: '#fff', fontFamily: 'Montserrat-Bold' },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -238,7 +269,7 @@ const styles = StyleSheet.create({
   flatListContent: {
     paddingHorizontal: 10,
     paddingTop: 10,
-    paddingBottom: 20, 
+    paddingBottom: 20,
   },
   notificationItem: {
     backgroundColor: '#fff',
@@ -254,10 +285,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 3,
   },
-  notificationContent: {
-    flex: 1,
-    marginRight: 10,
-  },
+  notificationContent: { flex: 1, marginRight: 10 },
   notificationTitle: {
     fontSize: 16,
     fontFamily: 'Montserrat-Bold',
@@ -276,7 +304,17 @@ const styles = StyleSheet.create({
     color: 'gray',
     textAlign: 'right',
   },
-  deleteButton: {
-    padding: 5,
+  swipeDeleteButton: {
+    backgroundColor: '#e74c3c',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 70,
+    borderRadius: 10,
+    marginVertical: 8,
+  },
+  inlineDeleteButton: {
+    marginLeft: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { decode } from 'html-entities';
 import {
     View,
     Text,
-    Modal,
     TouchableOpacity,
     StyleSheet,
     Dimensions,
@@ -12,7 +10,7 @@ import {
     ActivityIndicator,
     Linking,
 } from 'react-native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const { width } = Dimensions.get('window');
@@ -22,8 +20,6 @@ export default function Eczane() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [eczaneler, setEczane] = useState<any[]>([]);
-    const [modalVisible, setModalVisible] = useState(false);
-    const [selectedEczane, setSelectedEczane] = useState<any>(null);
 
     useEffect(() => {
         fetch('https://api.zeytinburnu.bel.tr:17443/v1/eczane/index')
@@ -47,7 +43,7 @@ export default function Eczane() {
 
             {/* Üst Header */}
             <View style={{
-                height: Platform.OS === "android" ? 70 : 100,
+                height: Platform.OS === "android" ? 90 : 100,
                 paddingTop: Platform.OS === 'android' ? 30 : 40,
                 width: "100%",
                 paddingHorizontal: 20,
@@ -73,86 +69,60 @@ export default function Eczane() {
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 {Array.isArray(eczaneler) ? (
                     eczaneler.map((item) => (
-                        <TouchableOpacity
+                        <View
                             key={item?.id?.toString() || Math.random().toString()}
-                            onPress={() => {
-                                setSelectedEczane(item);
-                                setModalVisible(true);
-                            }}
+                            style={{ alignItems: "flex-start", width: width - 20, marginBottom: 10 }}
                         >
-                            <View style={{ alignItems: "flex-start", width: width - 20, marginBottom: 10 }}>
-                                <Text style={styles.eczaneTitle}>{item?.eczane || 'İsim yok'}</Text>
+                            <Text style={styles.eczaneTitle}>{item?.eczane || 'İsim yok'}</Text>
 
-                                <View style={styles.row}>
-                                    <Icon name="map-marker" size={16} color="black" />
-                                    <Text style={styles.text}>{item?.adres || "Adres Bulunamadı"}</Text>
-                                </View>
-
-                                <View style={styles.row}>
-                                    <Icon name="phone" size={16} color="black" />
-                                    <Text style={styles.text}>{item?.telefon || "Telefon Bulunamadı"}</Text>
-                                </View>
-
-                                <View style={styles.separator} />
+                            <View style={styles.row}>
+                                <Icon name="map-marker" size={16} color="black" />
+                                <Text style={styles.text}>{item?.adres || "Adres Bulunamadı"}</Text>
                             </View>
-                        </TouchableOpacity>
+
+                            <View style={styles.row}>
+                                <Icon name="phone" size={16} color="black" />
+                                <Text style={styles.text}>{item?.telefon || "Telefon Bulunamadı"}</Text>
+                            </View>
+
+                            {/* Yol tarifi & Ara butonları */}
+                            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 40, justifyContent: "center", width: "100%", marginTop: 20, gap: 10 }}>
+                                {/* Yol tarifi */}
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        const query = encodeURIComponent(item?.adres);
+                                        const url =
+                                            Platform.OS === "ios"
+                                                ? `http://maps.apple.com/?q=${query}`
+                                                : `geo:0,0?q=${query}`;
+                                        Linking.openURL(url);
+                                    }}
+                                    style={{ flexDirection: "column", alignItems: "center", width: "45%", backgroundColor: "lightblue", borderRadius: 10, height: 100, justifyContent: "center" }}
+                                >
+                                    <Icon name="directions" size={40} color="#007AFF" />
+                                    <Text>Yol tarifi</Text>
+                                </TouchableOpacity>
+
+                                {/* Ara */}
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        const phone = item?.telefon?.replace(/\s+/g, "");
+                                        if (phone) Linking.openURL(`tel:${phone}`);
+                                    }}
+                                    style={{ flexDirection: "column", alignItems: "center", width: "45%", backgroundColor: "lightgreen", borderRadius: 10, height: 100, justifyContent: "center" }}
+                                >
+                                    <Icon name="phone" size={40} color="#5e9900ff" />
+                                    <Text>Ara</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={styles.separator} />
+                        </View>
                     ))
                 ) : (
                     <Text>Yükleniyor...</Text>
                 )}
             </ScrollView>
-
-            {/* Modal */}
-            <Modal
-                visible={modalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setModalVisible(false)}
-            >
-                <View style={styles.modalContainer}>
-                    <View style={styles.modalContent}>
-                        <Text style={{ fontFamily: "Montserrat-Bold", fontSize: 18, marginBottom: 10 }}>
-                            {selectedEczane?.eczane}
-                        </Text>
-
-                        <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 14, marginBottom: 20 }}>
-                            {selectedEczane?.adres}
-                        </Text>
-
-                        <TouchableOpacity
-                            onPress={() => {
-                                const query = encodeURIComponent(selectedEczane?.adres);
-                                const url =
-                                    Platform.OS === "ios"
-                                        ? `http://maps.apple.com/?q=${query}`
-                                        : `geo:0,0?q=${query}`;
-                                Linking.openURL(url);
-                            }}
-                            style={styles.mapButton}
-                        >
-                            <Text style={styles.buttonText}>Yol Tarifi Al</Text>
-                        </TouchableOpacity>
-                        <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 14, marginBottom: 20 }}>
-                            {selectedEczane?.telefon}
-                        </Text>
-                        <TouchableOpacity
-                            onPress={() => {
-                                const phone = selectedEczane?.telefon?.replace(/\s+/g, "");
-                                if (phone) Linking.openURL(`tel:${phone}`);
-                            }}
-                            style={styles.callButton}
-                        >
-                            <Text style={styles.buttonText}>Ara</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity onPress={() => setModalVisible(false)} style={{ marginTop: 15 }}>
-                            <Text style={{ textAlign: "center", fontFamily: "Montserrat-Regular", color: "#555" }}>
-                                Kapat
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
         </View>
     );
 }
@@ -207,33 +177,4 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         marginTop: 20,
     },
-    modalContainer: {
-        flex: 1,
-        justifyContent: "center",
-        backgroundColor: "rgba(0,0,0,0.5)",
-        alignItems: "center",
-    },
-    modalContent: {
-        backgroundColor: "#fff",
-        width: width * 0.9,
-        borderRadius: 20,
-        padding: 20,
-        maxHeight: "80%",
-    },
-    mapButton: {
-        backgroundColor: "#007AFF",
-        padding: 12,
-        borderRadius: 8,
-        marginBottom: 10,
-    },
-    callButton: {
-        backgroundColor: "#34C759",
-        padding: 12,
-        borderRadius: 8,
-    },
-    buttonText: {
-        color: "white",
-        textAlign: "center",
-        fontFamily: "Montserrat-Regular"
-    }
 });

@@ -1,313 +1,489 @@
-import * as React from "react";
-import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View, Button, Alert, Image, ScrollView, ActivityIndicator } from "react-native";
-import * as WebBrowser from "expo-web-browser";
-import * as Google from "expo-auth-session/providers/google";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as AuthSession from 'expo-auth-session';
-import Constants from 'expo-constants';
+import React, { useEffect, useState } from 'react'; 
+import { StatusBar } from "expo-status-bar"; 
+import { StyleSheet, Text, View, Button, Alert, ScrollView, Dimensions, Image, TouchableOpacity, Platform } from "react-native"; 
+import * as WebBrowser from "expo-web-browser"; 
+import * as Google from "expo-auth-session/providers/google"; 
+import AsyncStorage from "@react-native-async-storage/async-storage"; 
+import { makeRedirectUri, useAuthRequest, exchangeCodeAsync, TokenResponse, refreshAsync, } from "expo-auth-session"; 
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons'; 
 
-WebBrowser.maybeCompleteAuthSession();
-console.log("WebBrowser.maybeCompleteAuthSession() called.");
+WebBrowser.maybeCompleteAuthSession(); 
+
+const discovery = { 
+  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth", 
+  tokenEndpoint: "https://oauth2.googleapis.com/token", 
+  revocationEndpoint: "https://accounts.google.com/o/oauth2/revoke", 
+}; 
+
+const SCOPES = [ 
+  "profile", 
+  "email", 
+  "openid", 
+  "https://www.googleapis.com/auth/fitness.activity.read", 
+ // "https://www.googleapis.com/auth/fitness.activity.write", 
+ // "https://www.googleapis.com/auth/fitness.location.read", 
+]; 
+
+const REDIRECT_URI = makeRedirectUri({ scheme: "com.talhaakin.zeytinburnu", useProxy: false, }); 
+const CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID!; 
+const BELEDIYE_HEDEFLER_API = "https://api.zeytinburnu.bel.tr:17443/v1/adimsayar/hedefler"; 
+const BELEDIYE_ADIM_GUNCELLE_API = "https://api.zeytinburnu.bel.tr:17443/v1/adimsayar/guncelle"; 
+const HEDEF_ADIM = 200000; 
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul"; 
 
 
-const actualScheme = Constants.expoConfig?.scheme;
-const redirectUri = AuthSession.makeRedirectUri({
-  scheme: actualScheme,
-  path: 'expo-development-client',
-  useProxy: false,
-});
-console.log("Defined redirectUri (from AuthSession.makeRedirectUri):", redirectUri);
-console.log("Actual scheme from app.json (used in makeRedirectUri):", actualScheme);
+export default function GoogleFitSignIn({ navigation }) { 
+  useEffect(() => { 
+    const checkLogin = async () => { 
+      const token = await AsyncStorage.getItem('token'); 
+      console.log("bu bir yürükazan tokeni", token)
+      if (!token) { 
+        navigation.replace('Login', { redirectTo: 'Zqr', hizmet_turu: 'zqr', }); 
+      } 
+    }; 
+    checkLogin(); 
+  }, []); 
+
+const [stepCount, setStepCount] = useState<number | null>(null);
+const [dailySteps, setDailySteps] = useState<{ date: string; steps: number }[]>([]);
+const [accessToken, setAccessToken] = useState<string | null>(null);
+const [odul, setOdul] = useState("");
+const [resim, setResim] = useState("");
 
 
-export default function YuruKazan() {
-  console.log("YuruKazan component rendered.");
 
-  const [userInfo, setUserInfo] = React.useState(null);
-  const [monthlySteps, setMonthlySteps] = React.useState(null);
-  const [isLoadingSteps, setIsLoadingSteps] = React.useState(false);
-  console.log("Initial userInfo state:", userInfo);
-  console.log("Initial monthlySteps state:", monthlySteps);
+// useEffect ile kullanıcı verilerini yükle
+// Google Fit sayfasında
+const [kimlikNo, setKimlikNo] = useState<string>("");
+const [cepTel, setCepTel] = useState<string>("");
+const [token, setToken] = useState<string>("");
+const [adi, setAdi] = useState<string>("");
+const [dogumTarihi, setDogumTarihi] = useState<string>("");
 
-const [request, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: "855163447881-1f7rpaog6c216rg99mdbbcrple209lf6.apps.googleusercontent.com",
-    scopes: [
-      "profile",
-      "email",
-      "openid",
-      "https://www.googleapis.com/auth/fitness.activity.read"
-    ],
-    redirectUri: redirectUri,
-  });
-  console.log("Google.useAuthRequest hook initialized.");
-  console.log("Current request object:", request);
-  console.log("Current response object:", response);
+// AsyncStorage’dan yükleme
+const [userLoaded, setUserLoaded] = useState(false);
 
-  const fetchMonthlyStepData = async (token) => {
-    console.log("fetchMonthlyStepData function called with token:", token ? "Token provided" : "No token");
-    if (!token) {
-      console.log("fetchMonthlyStepData: No token provided, returning.");
+useEffect(() => {
+  const loadUserData = async () => {
+    const kNo = await AsyncStorage.getItem('kimlik_no');
+    const cTel = await AsyncStorage.getItem('cep_tel');
+    const tok = await AsyncStorage.getItem('token');
+    const ad = await AsyncStorage.getItem('adi');
+    const dT = await AsyncStorage.getItem('dogum_tarihi');
+
+    setKimlikNo(kNo || '');
+    setCepTel(cTel || '');
+    setToken(tok || '');
+    setAdi(ad || '');
+    setDogumTarihi(dT || '');
+    console.log('Kullanıcı verileri yüklendi:', { kNo, cTel, tok, ad, dT });
+    setUserLoaded(true);
+  };
+  loadUserData();
+}, []);
+
+
+
+
+
+
+
+// accessToken ve kullanıcı bilgileri hazır olduktan sonra adım verilerini çek
+useEffect(() => { 
+  if (!accessToken || !userLoaded || !kimlikNo || !cepTel || !token) return;
+
+  const fetchSteps = async () => {
+    await fetchMonthToDateSteps(accessToken);
+    await fetchDailySteps(accessToken, 7);
+  };
+
+  fetchSteps();
+  const interval = setInterval(fetchSteps, 60_000);
+  return () => clearInterval(interval);
+}, [accessToken, userLoaded, kimlikNo, cepTel, token]);
+
+
+
+
+  useEffect(() => { 
+    fetch(BELEDIYE_HEDEFLER_API) 
+      .then((res) => res.json()) 
+      .then((data) => { 
+        if (data.hata === 0 && data.veri && data.veri.length > 0) { 
+          setOdul(data.veri[0].odul); 
+          setResim(data.veri[0].resim_url); 
+        } 
+      }) 
+      .catch((err) => console.error(err)); 
+  }, []); 
+
+  const [request, response, promptAsync] = useAuthRequest( 
+    { 
+      clientId: CLIENT_ID, 
+      scopes: SCOPES, 
+      redirectUri: REDIRECT_URI, 
+      responseType: "code", 
+      usePKCE: true, 
+      extraParams: { 
+        prompt: "consent", 
+        access_type: "offline", 
+      }, 
+    }, 
+    discovery 
+  ); 
+
+  const refreshAccessToken = async () => { 
+    const refreshToken = await AsyncStorage.getItem("google_refresh_token"); 
+    console.log("bu bir refresh toke", refreshAccessToken)
+    if (!refreshToken) return null; 
+    try { 
+      const tokenResult = await refreshAsync( 
+        { clientId: CLIENT_ID, refreshToken, }, 
+        discovery 
+      ); 
+      if (tokenResult.accessToken) { 
+        await AsyncStorage.setItem("google_access_token", tokenResult.accessToken); 
+        setAccessToken(tokenResult.accessToken); 
+        return tokenResult.accessToken; 
+      } 
+    } catch (err) { 
+      console.error("❌ Refresh token yenileme hatası:", err); 
+    } 
+    return null; 
+  }; 
+
+  useEffect(() => { 
+    const loadToken = async () => { 
+      const savedToken = await AsyncStorage.getItem("google_access_token");
+      console.log("Bu bir save tokendir",savedToken) 
+      if (savedToken) { 
+        setAccessToken(savedToken); 
+        fetchHedefler(); 
+      } else { 
+        const newToken = await refreshAccessToken(); 
+        if (newToken) fetchHedefler(); 
+      } 
+    }; 
+    loadToken(); 
+  }, []); 
+
+  useEffect(() => { 
+    if (response?.type === "success" && response.params?.code) { 
+      const { code } = response.params; 
+      exchangeCodeAsync( 
+        { 
+          clientId: CLIENT_ID, 
+          code, 
+          redirectUri: REDIRECT_URI, 
+          extraParams: { code_verifier: request?.codeVerifier || "", }, 
+        }, 
+        discovery 
+      ) 
+      .then((tokenResponse: TokenResponse) => { 
+        setAccessToken(tokenResponse.accessToken); 
+        AsyncStorage.setItem("google_access_token", tokenResponse.accessToken); 
+        if (tokenResponse.refreshToken) { 
+          AsyncStorage.setItem("google_refresh_token", tokenResponse.refreshToken); 
+        } 
+        Alert.alert("Başarılı", "Google Fit bağlantısı kuruldu."); 
+        fetchHedefler(); 
+      }) 
+      .catch((error) => { 
+        console.error("❌ Token alma hatası:", error); 
+        Alert.alert("Hata", "Token alınırken bir hata oluştu."); 
+      }); 
+    } else if (response?.type === "error") { 
+      Alert.alert("Hata", "Giriş işlemi sırasında hata oluştu."); 
+    } 
+  }, [response]); 
+
+  const handleLogout = async () => { 
+    await AsyncStorage.removeItem("google_access_token"); 
+    await AsyncStorage.removeItem("google_refresh_token"); 
+    setAccessToken(null); 
+    setStepCount(null); 
+    setDailySteps([]); 
+    Alert.alert("Çıkış Yapıldı", "Google Fit bağlantınız kapatıldı."); 
+  }; 
+
+  const sumStepsFromBucket = (bucket: any[]): number => { 
+    let total = 0; 
+    bucket?.forEach((b: any) => { 
+      b.dataset?.forEach((ds: any) => { 
+        ds.point?.forEach((pt: any) => { 
+          const val = pt.value?.[0]; 
+          if (val?.intVal != null) total += val.intVal; 
+          else if (typeof val?.fpVal === "number") total += Math.round(val.fpVal); 
+        }); 
+      }); 
+    }); 
+    return total; 
+  }; 
+
+  const fetchMonthToDateSteps = async (token: string) => { 
+    try { 
+      const now = new Date(); 
+      const start = new Date(now.getFullYear(), now.getMonth(), 1); 
+      start.setHours(0, 0, 0, 0); 
+      const end = new Date(); 
+
+      const res = await fetch("https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate", { 
+        method: "POST", 
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", }, 
+        body: JSON.stringify({ 
+          aggregateBy: [{ dataTypeName: "com.google.step_count.delta" }], 
+          bucketByTime: { period: { type: "day", value: 1, timeZoneId: TIME_ZONE } }, 
+          startTimeMillis: start.getTime(), 
+          endTimeMillis: end.getTime(), 
+        }), 
+      }); 
+
+      if (res.status === 401) { 
+        console.warn("🔒 Token expired, refresh denenecek..."); 
+        const newToken = await refreshAccessToken(); 
+        if (newToken) return fetchMonthToDateSteps(newToken); 
+        handleLogout(); 
+        return; 
+      } 
+
+      const data = await res.json(); 
+      const monthTotal = sumStepsFromBucket(data.bucket || []); 
+      setStepCount(monthTotal); 
+      sendAdimGuncelle(monthTotal); 
+    } catch (err) { 
+      console.error("Adım verisi çekilirken hata:", err); 
+    } 
+  }; 
+
+  const fetchDailySteps = async (token: string, days: number = 7) => { 
+    const end = new Date(); 
+    end.setHours(23, 59, 59, 999); 
+    const start = new Date(end); 
+    start.setDate(end.getDate() - (days - 1)); 
+    start.setHours(0, 0, 0, 0); 
+
+    const res = await fetch("https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate", { 
+      method: "POST", 
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, 
+      body: JSON.stringify({ 
+        aggregateBy: [{ dataTypeName: "com.google.step_count.delta" }], 
+        bucketByTime: { period: { type: "day", value: 1, timeZoneId: TIME_ZONE } }, 
+        startTimeMillis: start.getTime(), 
+        endTimeMillis: end.getTime(), 
+      }), 
+    }); 
+
+    if (res.status === 401) { 
+      const newToken = await refreshAccessToken(); 
+      if (newToken) return fetchDailySteps(newToken, days); 
+      handleLogout(); 
+      return; 
+    } 
+
+    const data = await res.json(); 
+    const buckets: any[] = data.bucket || []; 
+    const stepsArray = buckets.map((b: any) => { 
+      let total = 0; 
+      b.dataset?.forEach((ds: any) => { 
+        ds.point?.forEach((pt: any) => { 
+          const val = pt.value?.[0]; 
+          if (val?.intVal != null) total += val.intVal; 
+          else if (typeof val?.fpVal === "number") total += Math.round(val.fpVal); 
+        }); 
+      }); 
+      const d = new Date(Number(b.startTimeMillis)); 
+      const weekday = d.toLocaleDateString("tr-TR", { weekday: "short" }); 
+      return { date: `${weekday}`, steps: total }; 
+    }); 
+    setDailySteps(stepsArray); 
+  }; 
+
+  const fetchHedefler = async () => { 
+    try { 
+      const res = await fetch(BELEDIYE_HEDEFLER_API); 
+      const json = await res.json(); 
+      if (json.hata === 0) { } 
+    } catch (error) { 
+      console.error("❌ Hedefler çekme hatası:", error); 
+    } 
+  }; 
+
+const sendAdimGuncelle = async (adimSayisi: number) => {
+  try {
+    // AsyncStorage’dan kullanıcı bilgilerini al
+    const kimlikNo = await AsyncStorage.getItem('kimlik_no');
+    const cepTel = await AsyncStorage.getItem('cep_tel');
+    const token = await AsyncStorage.getItem('token');
+    const kisiId = await AsyncStorage.getItem('kisi_id');
+
+    if (!kimlikNo || !cepTel || !token || !kisiId) {
+      console.warn("⚠ Kullanıcı bilgileri eksik, adım güncellenemedi.");
       return;
     }
 
-    setIsLoadingSteps(true);
-    setMonthlySteps(null); 
+    const formData = new FormData();
+    formData.append("adim_sayisi", adimSayisi.toString());
+    formData.append("kimlik_no", kimlikNo);
+    formData.append("cep_tel", cepTel);
+    formData.append("token", token);
+    formData.append("kisi_id", kisiId);
 
-    try {
-      const now = new Date();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999); 
+    console.log("📤 Gönderilecek adım verisi:", {
+      adim_sayisi: adimSayisi,
+      kimlik_no: kimlikNo,
+      cep_tel: cepTel,
+      token: token,
+      kisiId: kisiId
+    });
 
-      const startTimeMillis = startOfMonth.getTime();
-      const endTimeMillis = endOfMonth.getTime();
+    const res = await fetch(BELEDIYE_ADIM_GUNCELLE_API, { method: "POST", body: formData });
+    const data = await res.json();
 
-      console.log(`fetchMonthlyStepData: Fetching steps from ${startOfMonth.toLocaleDateString()} to ${endOfMonth.toLocaleDateString()}`);
-      console.log("fetchMonthlyStepData: Attempting to fetch step data from Google Fit API...");
+    console.log("📥 Backend yanıtı:", data);
 
-      const fitApiResponse = await fetch(
-        "https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate",
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            aggregateBy: [{
-              dataTypeName: "com.google.step_count.delta",
-              dataSourceId: "raw:com.google.step_count.delta:com.google.android.apps.fitness:user_input" 
-            }],
-            bucketByTime: { durationMillis: 86400000 }, 
-            startTimeMillis: startTimeMillis,
-            endTimeMillis: endTimeMillis,
-          }),
-        }
-      );
-      console.log("fetchMonthlyStepData: Google Fit API response status:", fitApiResponse.status);
-
-      if (!fitApiResponse.ok) {
-        const errorText = await fitApiResponse.text();
-        console.error("fetchMonthlyStepData: Google Fit API response not OK. Error:", errorText);
-        Alert.alert("Google Fit Error", `Failed to fetch step data: ${fitApiResponse.status} ${errorText}`);
-        return;
-      }
-
-      const data = await fitApiResponse.json();
-      console.log("fetchMonthlyStepData: Fetched Google Fit data:", data);
-
-      const stepsData = data.bucket?.map(bucket => {
-        const date = new Date(parseInt(bucket.startTimeMillis));
-        const steps = bucket.dataset[0]?.point[0]?.value[0]?.intVal || 0;
-        return { date: date.toLocaleDateString(), steps: steps };
-      }) || [];
-
-      setMonthlySteps(stepsData);
-      console.log("fetchMonthlyStepData: monthlySteps state updated to:", stepsData);
-
-    } catch (error) {
-      console.error("Error fetching Google Fit data:", error);
-      Alert.alert("Google Fit Error", "Failed to fetch step data. Please ensure Google Fit is installed and permissions are granted.");
-    } finally {
-      setIsLoadingSteps(false);
-    }
-  };
-
-  async function handleSignInWithGoogle() {
-    console.log("handleSignInWithGoogle function called.");
-    console.log("handleSignInWithGoogle: Checking AsyncStorage for user...");
-    const user = await AsyncStorage.getItem("@user");
-
-    if (user) {
-      console.log("handleSignInWithGoogle: User found in AsyncStorage. Parsing and setting userInfo.");
-      try {
-        const parsedUser = JSON.parse(user);
-        setUserInfo(parsedUser);
-        console.log("handleSignInWithGoogle: userInfo set from AsyncStorage:", parsedUser);
-    
-      } catch (e) {
-        console.error("handleSignInWithGoogle: Error parsing user from AsyncStorage:", e);
-        await AsyncStorage.removeItem("@user");
-        setUserInfo(null);
-        Alert.alert("Error", "Stored user data is corrupted. Please sign in again.");
-      }
+    if (data.hata === 0 && data.veri) {
+      console.log("✅ Adım sayısı başarıyla gönderildi!");
+    } else if (data.hata === 1 && data.hata_mesaj === "Kişinin adımsayar için kaydı bulunamamıştır") {
+      console.warn("⚠ Kullanıcı adımsayar sistemine kayıtlı değil, adım güncellenemedi.");
     } else {
-      console.log("handleSignInWithGoogle: No user found in AsyncStorage.");
-      if (response?.type === "success") {
-        console.log("handleSignInWithGoogle: Google auth response type is 'success'.");
-        const accessToken = response.authentication?.accessToken;
-        if (accessToken) {
-          const googleUserInfoResponse = await fetch(
-            "https://www.googleapis.com/userinfo/v2/me",
-            { headers: { Authorization: `Bearer ${accessToken}` } }
-          );
-          if (googleUserInfoResponse.ok) {
-            const googleUser = await googleUserInfoResponse.json();
-            await AsyncStorage.setItem("@user", JSON.stringify(googleUser));
-            setUserInfo(googleUser);
-            console.log("handleSignInWithGoogle: User info fetched and stored.");
-          } else {
-            console.error("Failed to fetch Google user info:", await googleUserInfoResponse.text());
-          }
-
-          console.log("handleSignInWithGoogle: Calling fetchMonthlyStepData with accessToken.");
-          await fetchMonthlyStepData(accessToken);
-        } else {
-          console.warn("handleSignInWithGoogle: Access token not found in successful response.");
-        }
-      } else if (response?.type === "error") {
-        console.error("handleSignInWithGoogle: Google auth response type is 'error'. Error details:", response.error);
-        Alert.alert("Login Failed", `Google authentication error: ${response.error?.message || "Unknown error"}`);
-      } else if (response?.type === "cancel") {
-        console.log("handleSignInWithGoogle: Google auth response type is 'cancel'. User cancelled login.");
-        Alert.alert("Login Cancelled", "You cancelled the Google sign-in process.");
-      } else {
-        console.log("handleSignInWithGoogle: Google auth response type is not 'success', 'error', or 'cancel'. Current response type:", response?.type);
-      }
+      console.warn("❌ Adım gönderilemedi:", data.hata_mesaj || "Bilinmeyen hata");
     }
+  } catch (error) {
+    console.error("❌ Adım güncelleme hatası:", error);
   }
+};
 
-  React.useEffect(() => {
-    console.log("useEffect [response] triggered. Response object:", response);
-    handleSignInWithGoogle();
-  }, [response]); 
+  useEffect(() => { 
+    if (!accessToken) return; 
+    fetchMonthToDateSteps(accessToken); 
+    fetchDailySteps(accessToken, 7); 
+    const interval = setInterval(() => { 
+      fetchMonthToDateSteps(accessToken); 
+      fetchDailySteps(accessToken, 7); 
+    }, 60_000); 
+    return () => clearInterval(interval); 
+  }, [accessToken]); 
 
-  React.useEffect(() => {
-    console.log("useEffect [] (component mount) triggered.");
-    handleSignInWithGoogle(); 
-  }, []); 
+  const dailyDataWithGoal = dailySteps.map((item) => ({ ...item, kalan: Math.max(HEDEF_ADIM - item.steps, 0), })); 
+  const progressPct = stepCount != null && HEDEF_ADIM > 0 ? Math.max(0, Math.min(100, (stepCount / HEDEF_ADIM) * 100)) : 0; 
 
-  React.useEffect(() => {
-    if (userInfo && !monthlySteps && !isLoadingSteps && response?.type === "success" && response.authentication?.accessToken) {
-      console.log("useEffect [userInfo, monthlySteps, isLoadingSteps, response] triggered to fetch steps.");
-      fetchMonthlyStepData(response.authentication.accessToken);
-    }
-  }, [userInfo, monthlySteps, isLoadingSteps, response]); 
+  const kazanildiMi = stepCount !== null && stepCount >= HEDEF_ADIM;
 
-  return (
-    <View style={styles.container}>
-      {userInfo ? (
-        <>
-          <Text style={styles.welcomeText}>Welcome, {userInfo.name}!</Text>
-          <Text style={styles.emailText}>Email: {userInfo.email}</Text>
-          {userInfo.picture && (
-            <Image source={{ uri: userInfo.picture }} style={styles.profilePicture} />
-          )}
 
-          <Text style={styles.sectionTitle}>Monthly Step Data:</Text>
-          {isLoadingSteps ? (
-            <ActivityIndicator size="large" color="#0000ff" />
-          ) : monthlySteps && monthlySteps.length > 0 ? (
-            <ScrollView style={styles.stepsList}>
-              {monthlySteps.map((item, index) => (
-                <Text key={index} style={styles.stepItem}>
-                  {item.date}: {item.steps} steps
-                </Text>
-              ))}
-            </ScrollView>
-          ) : (
-            <Text style={styles.noDataText}>No step data available for this month or permissions not granted.</Text>
-          )}
+  return ( 
+    <ScrollView contentContainerStyle={styles.container}> 
+      <View style={styles.header}> 
+        <TouchableOpacity
+           onPress={() => navigation.navigate('DrawerScreens', { screen: 'Anasayfa' })}
+        >
+          <Icon name="arrow-left" size={24} color="black" />
+        </TouchableOpacity>
+        <Text style={{ fontFamily: "Montserrat-Regular", fontSize: 18 }}>Yürü Kazan</Text> 
+      </View> 
 
-          <Button title="Logout" onPress={async () => {
-              console.log("Logout button pressed.");
-              console.log("Attempting to remove user from AsyncStorage...");
-              await AsyncStorage.removeItem("@user");
-              console.log("User removed from AsyncStorage.");
-              setUserInfo(null);
-              setMonthlySteps(null); 
-              console.log("userInfo and monthlySteps states set to null (logged out).");
-              Alert.alert("Logged Out", "You have been successfully logged out.");
-          }} />
-        </>
-      ) : (
-        <>
-          <Text style={styles.signInText}>Please sign in to access your Google Fit data.</Text>
-          <Button
-            title="Sign in with Google"
-            onPress={() => {
-              console.log("Sign in with Google button pressed.");
-              if (request?.url) {
-                console.log("Attempting to open URL for authentication:", request.url);
-              } else {
-                console.log("Request object or its URL is not ready yet.");
-              }
+      {!accessToken && ( <> 
+        <Text style={styles.title}>Google Fit Girişi</Text> 
+        <Button title="Google ile Giriş Yap" onPress={() => promptAsync()} disabled={!request} /> 
+      </> )} 
 
-              if (request) {
-                console.log("Calling promptAsync()...");
-                promptAsync();
-              } else {
-                console.warn("promptAsync is not ready yet (request is null).");
-                Alert.alert("Error", "Login functionality is not ready. Please try again in a moment.");
-              }
-            }}
-            disabled={!request} 
-          />
-        </>
-      )}
+      {stepCount !== null && ( <> 
+        <View style={styles.stepBox}> 
+          <Icon name="walk" size={50} color="#c0c0c0ff" /> 
+          <Text style={{ fontSize: 32, fontWeight: "bold" }}> 
+            {dailySteps?.length > 0 ? dailySteps[dailySteps.length - 1].steps : 0} 
+          </Text> 
+          <Text style={styles.stepText}>bugün atılan adım</Text> 
+          <View style={styles.progressContainer}> 
+            <View style={{ width: `${progressPct}%`, height: "100%", backgroundColor: "#00e200ff", borderRadius: 6, position: "relative" }}> 
+              <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#00e200ff", position: "absolute", right: -8, top: -4 }} /> 
+            </View> 
+          </View> 
+          <View style={{ flexDirection: "row", justifyContent: "center", width: "100%", marginTop: 10 }}> 
+            <View style={{ alignItems: "center", paddingHorizontal: 20 }}> 
+              <Icon name="shoe-print" size={32} color="#00e200ff" /> 
+              <Text style={{ fontSize: 24, fontFamily: "Montserrat-Bold" }}>{stepCount}</Text> 
+              <Text style={{ fontSize: 12, fontFamily: "Montserrat-Regular" }}>bu ay atılan adım</Text> 
+            </View> 
+            <View style={{ alignItems: "center", paddingHorizontal: 20 }}> 
+              <Icon name="bullseye-arrow" size={32} color="#00e200ff" /> 
+              <Text style={{ fontSize: 24, fontFamily: "Montserrat-Bold" }}>{HEDEF_ADIM}</Text> 
+              <Text style={{ fontSize: 12, fontFamily: "Montserrat-Regular" }}>toplam adım hedefi</Text> 
+            </View> 
+          </View> 
+        </View> 
 
-      <StatusBar style="auto" />
-    </View>
-  );
+        <View style={styles.rewardBox}> 
+          <Text style={{ fontSize: 16, fontFamily: "Montserrat-Bold", textAlign: "left", marginRight: 80, color: "#fff" }}> 
+            Ayın Ödülü: {odul} 
+          </Text> 
+          {resim && <Image source={{ uri: resim }} style={{ width: 120, height: 120, borderRadius: 25, position: "absolute", top: "-100%", left: "80%" }} />} 
+        </View> 
+      </> )} 
+{ kazanildiMi && (
+  <View style={{ marginTop: 10, alignItems: "center" }}>
+    <Text style={{ fontSize: 16, fontFamily: "Montserrat-Bold", color: "gold" }}>
+      🎉 Tebrikler! Ödülü Kazandınız 🎉
+    </Text>
+    {resim ? (
+      <Image source={{ uri: resim }} style={{ width: 120, height: 120, borderRadius: 25, marginTop: 10 }} />
+    ) : null}
+    <Text style={{ fontSize: 16, fontFamily: "Montserrat-Bold", color: "#fff", marginTop: 5 }}>
+      Ödül: {odul}
+    </Text>
+  </View>
+)}
+
+      
+
+      {dailyDataWithGoal.length > 0 && ( 
+        <View style={styles.graphBox}> 
+          <Text style={{ fontSize: 18, fontFamily: "Montserrat-Bold", marginBottom: 10 }}> Son 7 Günlük Adım Grafiği </Text> 
+          <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", height: 180, width: "100%" }}> 
+            {dailyDataWithGoal.map((dayItem, index) => { 
+              const maxSteps = Math.max(...dailyDataWithGoal.map((d) => d.steps), 1); 
+              const barHeight = (dayItem.steps / maxSteps) * 150; 
+              return ( 
+                <View key={index} style={{ alignItems: "center", width: `${100 / dailyDataWithGoal.length}%` }}> 
+                  <Text style={{ fontSize: 12, marginBottom: 4 }}>{dayItem.steps}</Text> 
+                  <View style={{ width: 24, height: barHeight, backgroundColor: "#ff9800", borderRadius: 6 }} /> 
+                  <Text style={{ fontSize: 12, marginTop: 4 }}>{dayItem.date}</Text> 
+                </View> 
+              ); 
+            })} 
+          </View> 
+        </View> 
+      )} 
+
+      {accessToken && ( <View style={{ marginTop: 30 }}> 
+        <Button title="Çıkış Yap" color="red" onPress={handleLogout} /> 
+      </View> )} 
+    </ScrollView> 
+  ); 
 }
 
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
+  container: { flexGrow: 1, alignItems: "center", backgroundColor: "#fbfbfb", paddingBottom: 80 },
+  header: {
+    height: Platform.OS === "android" ? 90 : 100,
+    paddingTop: Platform.OS === 'android' ? 30 : 40,
+    width: "100%",
+    paddingHorizontal: 20,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
+    backgroundColor: "#fbfbfb",
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 6,
+    zIndex: 1,
   },
-  welcomeText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  emailText: {
-    fontSize: 16,
-    color: '#555',
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  profilePicture: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    marginBottom: 20,
-    borderWidth: 2,
-    borderColor: '#ddd',
-  },
-  signInText: {
-    fontSize: 18,
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  stepsList: {
-    maxHeight: 200, 
-    width: '100%',
-    paddingHorizontal: 10,
-    marginBottom: 20,
-  },
-  stepItem: {
-    fontSize: 16,
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    width: '100%',
-    textAlign: 'center',
-  },
-  noDataText: {
-    fontSize: 16,
-    color: '#888',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
+  backText: { fontFamily: "Montserrat-Bold", color: 'black', fontSize: 18, fontWeight: 'bold', padding: 5 },
+  title: { fontSize: 20, marginBottom: 20, fontFamily: "Montserrat-Regular" },
+  stepText: { fontSize: 14, color: "#c0c0c0ff", fontFamily: "Montserrat-Regular" },
+  stepBox: { backgroundColor: "#fff", paddingHorizontal: 10, paddingVertical: 20, borderRadius: 8, width: "90%", marginTop: 20, alignItems: "center", justifyContent: "center", shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.22, shadowRadius: 2.22, elevation: 3 },
+  progressContainer: { marginTop: 10, width: "90%", height: 12, backgroundColor: "#eee", borderRadius: 6, overflow: "hidden" },
+  rewardBox: { marginTop: 20, backgroundColor: "#00e200ff", padding: 20, borderRadius: 8, width: "90%", alignItems: "center", shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.22, shadowRadius: 2.22, elevation: 3, position: "relative", flexDirection: "row" },
+  graphBox: { marginTop: 20, backgroundColor: "#fff", padding: 20, borderRadius: 8, width: "90%", alignItems: "center", shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.22, shadowRadius: 2.22, elevation: 3 },
 });

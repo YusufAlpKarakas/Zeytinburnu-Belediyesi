@@ -5,7 +5,7 @@ import {
     Modal, TouchableOpacity, ScrollView, Animated,
     Platform, Dimensions,
     Button, Switch, Linking, AppState,
-    ImageBackground
+    ImageBackground,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,23 +20,26 @@ const Stack = createNativeStackNavigator();
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const { height: SCREEN_HEIGHT } = Dimensions.get('window')
 const BUTTONS = [
-    { id: '1', title: 'Belediye Başkanı', screen: 'BelediyeBaskani', icon: "account-tie-outline", bg: "rgb(66, 53, 187)" },
-    { id: '2', title: 'ZKart QR', screen: 'Page', icon: "qrcode", bg: "rgb(212, 0, 0)" },
-    { id: '3', title: 'Yürü Kazan', screen: 'Page', icon: "walk", bg: "rgb(212, 0, 0)" },
-    { id: '4', title: 'E-Belediye', screen: 'Page', icon: "alpha-e-circle", bg: "rgb(212, 0, 0)" },
-    { id: '5', title: 'Nöbetçi Eczaneler', screen: 'Eczane', icon: "pill", bg: "rgb(212, 0, 0)" },
-    { id: '6', title: 'Toplanma Alanları', screen: 'ToplanmaAlanlari', icon: "arrow-collapse-all", bg: "rgb(212, 0, 0)" },
-    { id: '7', title: 'Şehir Rehberi', screen: 'SehirRehberi', icon: "sign-direction", bg: "rgb(212, 0, 0)" },
-    { id: '8', title: 'Gezi Rotası', screen: 'GeziRotası', icon: "map-marker-path", bg: "rgb(212, 0, 0)" },
-    { id: '9', title: 'Miller Kıraathaneleri', screen: 'tumKıraathaneler', icon: "library", bg: "rgb(212, 0, 0)" },
-    { id: '10', title: 'Haberler', screen: 'tumHaberler', icon: "newspaper", bg: "rgb(255, 187, 0)" },
-    { id: '11', title: 'Etkinlikler', screen: 'tumEtkinlikler', icon: "calendar-clock-outline", bg: "rgb(255, 187, 0)" },
-    { id: '12', title: 'Duyurular', screen: 'Duyurular', icon: "bullhorn", bg: "rgb(255, 187, 0)" },
-    { id: '13', title: 'Galeri', screen: 'galeri', icon: "image", bg: "rgb(255, 187, 0)" },
-    { id: '14', title: 'Markalarımız', screen: 'Markalar', icon: "office-building", bg: "rgb(68, 146, 4)" },
-    { id: '15', title: 'Kameralar', screen: 'Kameralar', icon: "video", bg: "rgb(68, 146, 4)" },
-    { id: '16', title: 'Zeytinburnu Hakkında', screen: 'Hakkında', icon: "newspaper-variant", bg: "rgb(66, 53, 187)" },
+  { id: '1', title: 'Belediye Başkanı', screen: 'BelediyeBaskani', icon: "account-tie-outline", bg: "rgb(66, 53, 187)" },
+  { id: '2', title: 'ZKart QR', screen: 'Page', icon: "qrcode", bg: "rgb(212, 0, 0)" },
+ // { id: '3', title: 'Yürü Kazan', screen: 'Page', icon: "walk", bg: "rgb(212, 0, 0)" },
+  { id: '4', title: 'E-Belediye', screen: 'Page', icon: "alpha-e-circle", bg: "rgb(212, 0, 0)" },
+  { id: '5', title: 'Nöbetçi Eczaneler', screen: 'Eczane', icon: "pill", bg: "rgb(212, 0, 0)" },
+  { id: '6', title: 'Toplanma Alanları', screen: 'ToplanmaAlanlari', icon: "arrow-collapse-all", bg: "rgb(212, 0, 0)" },
+  { id: '7', title: 'Şehir Rehberi', screen: 'SehirRehberi', icon: "sign-direction", bg: "rgb(212, 0, 0)" },
+  { id: '8', title: 'Gezi Rotası', screen: 'GeziRotası', icon: "map-marker-path", bg: "rgb(212, 0, 0)" },
+  { id: '9', title: 'Millet Kıraathaneleri', screen: 'tumKiraathaneler', icon: "library", bg: "rgb(212, 0, 0)" },
+  { id: '10', title: 'Haberler', screen: 'tumHaberler', icon: "newspaper", bg: "rgb(255, 187, 0)" },
+  { id: '11', title: 'Etkinlikler', screen: 'TumEtkinlikler', icon: "calendar-clock-outline", bg: "rgb(255, 187, 0)" },
+  { id: '12', title: 'Duyurular', screen: 'Duyurular', icon: "bullhorn", bg: "rgb(255, 187, 0)" },
+  { id: '13', title: 'Galeri', screen: 'galeri', icon: "image", bg: "rgb(255, 187, 0)" },
+  { id: '14', title: 'Markalarımız', screen: 'Markalar', icon: "office-building", bg: "rgb(68, 146, 4)" },
+  { id: '15', title: 'Kameralar', screen: 'Kameralar', icon: "video", bg: "rgb(68, 146, 4)" },
+  { id: '16', title: 'Zeytinburnu Hakkında', screen: 'Hakkında', icon: "newspaper-variant", bg: "rgb(66, 53, 187)" },
 ];
+
+const TOTAL_NOTIFICATION_KEY = '@total_notification_count';
+const LAST_SEEN_KEY = '@last_seen_notification_count';
 
 export default function HomeScreen({ navigation }) {
     const [userToken, setUserToken] = useState<string | null>(null);
@@ -44,8 +47,7 @@ export default function HomeScreen({ navigation }) {
     const [showModal, setShowModal] = useState(false);
     const [notificationCount, setNotificationCount] = useState(0); 
 
-    const appState = useRef(AppState.currentState);
-    const abortController = useRef(null);
+
 
     // Bildirim sayısını çeken fonksiyon
     const fetchNotificationCount = async () => {
@@ -53,34 +55,212 @@ export default function HomeScreen({ navigation }) {
         setNotificationCount(count);
     };
 
-    
-    const fetchAllData = useCallback(async (signal) => {
-        console.log('fetchAllData: Diğer veriler çekiliyor...');
-        try {
-            const [havaDurumuRes, storiesRes, haberlerRes, kiraathaneRes, etkinlikRes] = await Promise.all([
-                fetch('https://api.zeytinburnu.bel.tr:17443/v1/hava_durumu/index', { signal }).then(res => res.json()),
-                fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/guncel', { signal }).then(res => res.json()),
-                fetch("https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/haberler", { signal }).then(res => res.json()),
-                fetch('https://api.zeytinburnu.bel.tr:17443/v1/kutuphane/index', { signal }).then(res => res.json()),
-                fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/etkinlikler', { signal }).then(res => res.json())
-            ]);
+      const [totalCount, setTotalCount] = useState(0);
+  const [lastSeenCount, setLastSeenCount] = useState(0);
 
-            console.log('Fetch başarılı, veri setleniyor.');
-            setHavaDurumu(havaDurumuRes.veri);
-            setStories(storiesRes.veri || []);
-            setHaberler(haberlerRes.veri || []);
-            setKiraathaneler(kiraathaneRes.veri);
-            setYaklasanEtkinlik(Array.isArray(etkinlikRes.veri) ? etkinlikRes.veri : []);
-        } catch (err) {
-            console.log('Fetch catch error:', err);
-            if (err.name !== 'AbortError') {
-                setError(true);
-            }
-        } finally {
-            console.log('Fetch finally, loading false yapılıyor.');
-            setLoading(false);
+  const appState = useRef(AppState.currentState);
+  const abortController = useRef<AbortController | null>(null);
+
+  /* =====================
+     LOCAL’DEKİ TOPLAM
+     BİLDİRİM SAYISI
+     ===================== */
+  const fetchTotalNotificationCount = async () => {
+    try {
+      // 🔥 SENİN MEVCUT FONKSİYONUN
+      const total = await getStoredNotificationsCount();
+
+      setTotalCount(total);
+
+      await AsyncStorage.setItem(
+        TOTAL_NOTIFICATION_KEY,
+        String(total)
+      );
+    } catch (e) {
+      console.log('Toplam bildirim sayısı alınamadı');
+    }
+  };
+
+  /* =====================
+     FOCUS OLUNCA
+     ===================== */
+useEffect(() => {
+  const logOnMount = async () => {
+    const total = await AsyncStorage.getItem(TOTAL_NOTIFICATION_KEY);
+    const lastSeen = await AsyncStorage.getItem(LAST_SEEN_KEY);
+
+    console.log('📦 [MOUNT] TOTAL_NOTIFICATION_KEY:', total);
+    console.log('👀 [MOUNT] LAST_SEEN_KEY:', lastSeen);
+    console.log(
+      '🔔 [MOUNT] UNREAD:',
+      Math.max(
+        (Number(total) || 0) - (Number(lastSeen) || 0),
+        0
+      )
+    );
+  };
+
+  logOnMount();
+}, []);
+useFocusEffect(
+  useCallback(() => {
+    const logOnFocus = async () => {
+      const total = await AsyncStorage.getItem(TOTAL_NOTIFICATION_KEY);
+      const lastSeen = await AsyncStorage.getItem(LAST_SEEN_KEY);
+
+      console.log('🎯 [FOCUS] TOTAL_NOTIFICATION_KEY:', total);
+      console.log('🎯 [FOCUS] LAST_SEEN_KEY:', lastSeen);
+      console.log(
+        '🔔 [FOCUS] UNREAD:',
+        Math.max(
+          (Number(total) || 0) - (Number(lastSeen) || 0),
+          0
+        )
+      );
+    };
+
+    logOnFocus();
+  }, [])
+);
+
+
+
+  /* =====================
+     APP STATE
+     ===================== */
+  useFocusEffect(
+    useCallback(() => {
+      const handleAppStateChange = (nextAppState: string) => {
+        if (
+          appState.current.match(/inactive|background/) &&
+          nextAppState === 'active'
+        ) {
+          if (abortController.current) {
+            abortController.current.abort();
+          }
+
+          abortController.current = new AbortController();
+
+          fetchAllData(abortController.current.signal);
+          fetchTotalNotificationCount();
         }
-    }, []);
+
+        appState.current = nextAppState;
+      };
+
+      if (appState.current === 'active') {
+        if (abortController.current) {
+          abortController.current.abort();
+        }
+
+        abortController.current = new AbortController();
+        fetchAllData(abortController.current.signal);
+        fetchTotalNotificationCount();
+      }
+
+      const subscription = AppState.addEventListener(
+        'change',
+        handleAppStateChange
+      );
+
+      return () => {
+        if (abortController.current) {
+          abortController.current.abort();
+        }
+        subscription.remove();
+      };
+    }, [fetchAllData])
+  );
+
+  /* =====================
+     ICON’DA GÖSTERİLEN
+     ===================== */
+  const unreadNotificationCount = Math.max(
+    totalCount - lastSeenCount,
+    0
+  );
+
+  const loadLastSeenCount = async () => {
+  const lastSeen =
+    Number(await AsyncStorage.getItem(LAST_SEEN_KEY)) || 0;
+
+  setLastSeenCount(lastSeen);
+};
+useEffect(() => {
+  const initCounts = async () => {
+    await fetchTotalNotificationCount();
+    await loadLastSeenCount();
+  };
+
+  initCounts();
+}, []);
+useFocusEffect(
+  useCallback(() => {
+    loadLastSeenCount();
+  }, [])
+);
+const markNotificationsAsRead = async () => {
+  const total =
+    Number(await AsyncStorage.getItem(TOTAL_NOTIFICATION_KEY)) || 0;
+
+  await AsyncStorage.setItem(
+    LAST_SEEN_KEY,
+    String(total)
+  );
+
+  setLastSeenCount(total);
+};
+
+  
+
+    
+
+    
+const popupShownRef = useRef(false); // 👈 sadece bir kez göstermek için
+
+const fetchAllData = useCallback(async (signal) => {
+  console.log('fetchAllData: Diğer veriler çekiliyor...');
+  try {
+    const [
+      havaDurumuRes,
+      storiesRes,
+      haberlerRes,
+      kiraathaneRes,
+      etkinlikRes,
+      popupRes,
+    ] = await Promise.all([
+      fetch('https://api.zeytinburnu.bel.tr:17443/v1/hava_durumu/index', { signal }).then(res => res.json()),
+      fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/guncel', { signal }).then(res => res.json()),
+      fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/haberler', { signal }).then(res => res.json()),
+      fetch('https://api.zeytinburnu.bel.tr:17443/v1/kutuphane/index', { signal }).then(res => res.json()),
+      fetch('https://api.zeytinburnu.bel.tr:17443/v1/mobil_anasayfa/etkinlikler', { signal }).then(res => res.json()),
+      fetch("https://api.zeytinburnu.bel.tr:17443/v1/popup/index", { signal }).then(res => res.json()),
+    ]);
+
+    console.log('Fetch başarılı, veri setleniyor.');
+    setHavaDurumu(havaDurumuRes.veri);
+    setStories(storiesRes.veri || []);
+    setHaberler(haberlerRes.veri || []);
+    setKiraathaneler(kiraathaneRes.veri);
+    setYaklasanEtkinlik(Array.isArray(etkinlikRes.veri) ? etkinlikRes.veri : []);
+
+    // 👇 Popup sadece bir kez gösterilsin
+    if (!popupShownRef.current && popupRes?.hata === 0 && popupRes?.veri?.length > 0) {
+      setPopup(popupRes.veri[0]);
+      setPopupVisible(true);
+      popupShownRef.current = true; // ✅ artık tekrar gösterme
+    }
+  } catch (err) {
+    console.log('Fetch catch error:', err);
+    if (err.name !== 'AbortError') {
+      setError(true);
+    }
+  } finally {
+    console.log('Fetch finally, loading false yapılıyor.');
+    setLoading(false);
+  }
+}, []);
+
 
     useEffect(() => {
         const checkFirstLaunch = async () => {
@@ -216,6 +396,10 @@ export default function HomeScreen({ navigation }) {
     const [editModalVisible, setEditModalVisible] = useState(false);
     const visibleButtonIds = visibleButtons.filter(b => b.visible).map(b => b.id);
     const filteredButtons = BUTTONS.filter(b => visibleButtonIds.includes(b.id));
+    const [popup, setPopup] = useState(null);
+    const [popupVisible, setPopupVisible] = useState(false);
+const UNREAD_COUNT_KEY = '@unread_notification_count';
+
 
     const saveVisibleButtons = async (buttons: { id: string; visible: boolean }[]) => {
         try {
@@ -224,6 +408,32 @@ export default function HomeScreen({ navigation }) {
             console.error('Kaydetme hatası:', e);
         }
     };
+
+
+const toggleVisibility = (id: string) => {
+  setVisibleButtons(prev =>
+    prev.map(btn =>
+      btn.id === id ? { ...btn, visible: !btn.visible } : btn
+    )
+  );
+};
+
+  useFocusEffect(
+    useCallback(() => {
+      const loadUnreadCount = async () => {
+        try {
+          const unread = await AsyncStorage.getItem(UNREAD_COUNT_KEY);
+          setNotificationCount(unread ? parseInt(unread, 10) : 0);
+        } catch {
+          setNotificationCount(0);
+        }
+      };
+
+      loadUnreadCount();
+    }, [])
+  );
+
+    
 
     const loadVisibleButtons = async () => {
         try {
@@ -259,41 +469,7 @@ export default function HomeScreen({ navigation }) {
     }).start();
 
 
-    useFocusEffect(
-        useCallback(() => {
-            const handleAppStateChange = (nextAppState) => {
-                if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
-                    console.log('Uygulama ön plana geldi!');
-                    if (abortController.current) {
-                        abortController.current.abort();
-                    }
-                    abortController.current = new AbortController();
-                    fetchAllData(abortController.current.signal);
-                    fetchNotificationCount(); // Bildirim sayısını da güncelle
-                }
-                appState.current = nextAppState; // AppState'i güncelle
-            };
 
-            if (appState.current === 'active') {
-                if (abortController.current) {
-                    abortController.current.abort();
-                }
-                abortController.current = new AbortController();
-                fetchAllData(abortController.current.signal);
-                fetchNotificationCount();
-            }
-
-            const subscription = AppState.addEventListener('change', handleAppStateChange);
-
-            return () => {
-                if (abortController.current) {
-                    console.log('Ekran odak dışına çıktı veya kaldırıldı, fetch iptal ediliyor.');
-                    abortController.current.abort();
-                }
-                subscription.remove();
-            };
-        }, [fetchAllData]) 
-    );
 
     useEffect(() => {
         if (modalVisible && stories.length > 0) {
@@ -338,36 +514,7 @@ export default function HomeScreen({ navigation }) {
 
     const [isOpen, setIsOpen] = useState(false);
     const slideAnim2 = useRef(new Animated.Value(SCREEN_WIDTH)).current;
-    const handleMenu = () => {
-        if (isOpen) {
-           
-            Animated.timing(slideAnim2, {
-                toValue: SCREEN_WIDTH,
-                duration: 300,
-                useNativeDriver: false,
-            }).start(() => setIsOpen(false));
-
-            Animated.timing(fadeAnim, {
-                toValue: 0,
-                duration: 300,
-                useNativeDriver: false,
-            }).start();
-        } else {
-            setIsOpen(true);
-
-            Animated.timing(slideAnim2, {
-                toValue: SCREEN_WIDTH - 380, 
-                duration: 300,
-                useNativeDriver: false,
-            }).start();
-
-            Animated.timing(fadeAnim, {
-                toValue: 0.5, 
-                duration: 300,
-                useNativeDriver: false,
-            }).start();
-        }
-    };
+ 
 
     const goToNext = () => {
         if (activeIndex < stories.length - 1) {
@@ -419,167 +566,142 @@ export default function HomeScreen({ navigation }) {
         );
     }
 
+const capitalizeWords = (str: string) => {
+  return str
+    .toLowerCase() // önce tümünü küçük yap
+    .replace(/(^\p{L})|(\s\p{L})/gu, (char) => char.toUpperCase());
+};
+
+
+  // Sayfa her odaklandığında unread sayıyı oku
+
+
+
     return (
         <View style={styles.container}>
-            <View style={{ height: Platform.OS === 'android' ? 25 : 0 }} />
+            <View style={{ height: Platform.OS === 'android' ? 25 : 0}} />
             <ScrollView
                 bounces={true}
                 overScrollMode="never"
                 contentContainerStyle={{ paddingBottom: 0 }}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={!isOpen}
+                style={{}}
             >
-                <Modal visible={showModal} transparent animationType="fade">
-                    <View style={styles.modalContainer2}>
-                        <View style={styles.modalContent}>
-                            <Text style={styles.title}>Hoş Geldin!</Text>
-                            <Text style={styles.description}>popup</Text>
-                            <Button title="Tamam" onPress={() => setShowModal(false)} />
-                        </View>
-                    </View>
-                </Modal>
+{popup && (
+  <Modal
+    visible={popupVisible}
+    transparent={true}
+    animationType="fade"
+    onRequestClose={() => setPopupVisible(false)}
+  >
+    <View
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "rgba(0,0,0,0.5)",
+      }}
+    >
+      {/* TÜM POPUP TIKLANABİLİR YAPILDI */}
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={() => {
+          if (popup.baglanti) {
+            Linking.openURL(popup.baglanti);
+          }
+        }}
+        style={{
+          width: "85%",
+          backgroundColor: "#fff",
+          borderRadius: 12,
+          padding: 5,
+          alignItems: "center",
+          position: "relative",
+        }}
+      >
+        <Image
+          source={{ uri: popup.resim }}
+          style={{
+            width: "100%",
+            height: 320,
+            borderRadius: 12,
+            resizeMode: "contain",
+          }}
+        />
+      </TouchableOpacity>
+
+      {/* X BUTONU (DIŞARIDA KALDI VE ÇALIŞIR) */}
+      <TouchableOpacity
+        onPress={() => setPopupVisible(false)}
+        style={{
+          position: "absolute",
+          top: "30%",
+          right: "10%",
+          backgroundColor: "#333",
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold" }}>×</Text>
+      </TouchableOpacity>
+    </View>
+  </Modal>
+)}
 
                 {/* Header */}
-                <View style={styles.navigation}>
-                    <Image style={styles.navLogo} source={require("../assets/yatay-logo.png")} />
-                    <View style={styles.iconContainer}>
-                        <Pressable onPress={() => navigation.navigate('Bildirimler')}>
-                            <Icon 
-                                style={{ paddingHorizontal: 15, }} 
-                                name={notificationCount > 0 ? "bell" : "bell-outline"} 
-                                size={30} 
-                                color="black" 
-                            />
-                          
-                        </Pressable>
-                        <Pressable onPress={() => navigation.openDrawer()}>
-                            <Icon name="segment" size={30} color="black" />
-                        </Pressable>
-                    </View>
-                </View>
-                <Animated.View
-                    style={[
-                        styles.menuContainer,
-                        { transform: [{ translateX: slideAnim2 }] },
-                    ]}
-                >
-                    {/* Kapat Butonu */}
-                    <TouchableOpacity onPress={handleMenu} style={{ padding: 0 }}>
-                        <Text style={styles.backText}>
-                            <Icon name="close-box" size={35} />
-                        </Text>
-                    </TouchableOpacity>
+ <View style={styles.navigation}>
+      <Image
+        style={styles.navLogo}
+        source={require('../assets/yatay-logo.png')}
+      />
 
-                    {/* Sabit Ana Sayfa Butonu */}
-                    <TouchableOpacity
-                        onPress={() => navigation.navigate('Home')}
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            paddingHorizontal: 20,
-                            paddingVertical: 10,
-                            borderBottomWidth: 1,
-                            borderBottomColor: '#ccc',
-                            marginBottom: 10,
-                        }}
-                    >
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: "center", width: "100%", padding: 10 }}>
-                            <Icon name="home" size={25} color="#007AFF" style={{ marginRight: 10 }} />
-                            <Text style={{ color: 'black', fontFamily: 'Montserrat-Bold', fontSize: 18 }}>
-                                Ana Sayfa
-                            </Text>
-                        </View>
-                    </TouchableOpacity>
+      <View style={styles.iconContainer}>
+        {/* 🔔 NOTIFICATION */}
+<Pressable
+  onPress={async () => {
+    await markNotificationsAsRead();
+    navigation.navigate('Bildirimler');
+  }}
+>
 
-                    {/* ScrollView */}
-                    <ScrollView
-                        contentContainerStyle={{  paddingBottom: 40 }}
-                        showsVerticalScrollIndicator={false}
-                    >
-                        {filteredButtons.map(item => (
-                            <TouchableOpacity
-                                key={item.id}
-                                style={[styles.button, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }]}
-                                onPress={() => navigation.navigate(item.screen)}
-                            >
-                                <View style={{
-                                    backgroundColor: item.bg,
-                                    borderRadius: 6,
-                                    height: 40,
-                                    width: 40,
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    marginRight: 10
-                                }}>
-                                    <Icon name={item.icon} size={30} color="white" />
-                                </View>
-                                <Text style={{ color: 'black', fontFamily: 'Montserrat-Bold', fontSize: 16 }}>
-                                    {item.title}
-                                </Text>
-                                <Icon name="chevron-right" size={30} color="grey" />
+          <View style={{ position: 'relative' }}>
+            <Icon
+              name={
+                unreadNotificationCount > 0
+                  ? 'bell'
+                  : 'bell-outline'
+              }
+              size={30}
+              color="black"
+            />
 
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                    <View style={{ height: 1, backgroundColor: '#ccc', width: '100%' }} />
+{unreadNotificationCount > 0 && (
+  <View style={styles.badge}>
+    <Text style={styles.badgeText}>
+      {unreadNotificationCount > 99
+        ? '99+'
+        : unreadNotificationCount}
+    </Text>
+  </View>
+)}
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', padding: 20 }}>
-                        <Icon name="account-question" size={30} color="lightgrey" />
-                        <Text style={{ color: 'lightgrey', fontFamily: 'Montserrat-Bold', fontSize: 20, marginLeft: 10 }}>
-                            Çözüm Merkezi
-                        </Text>
-                    </View>
+          </View>
+        </Pressable>
 
-                    {/* Çizgi */}
-                    <View style={{ height: 1, backgroundColor: '#ccc', width: '100%' }} />
-
-                    <TouchableOpacity
-                        onPress={() => Linking.openURL('tel:4441984')}
-                        style={{ flexDirection: 'row', alignItems: 'center', width: '100%', padding: 20 }}
-                    >
-                        <Icon name="headset" size={30} color="#007AFF" />
-                        <Text style={{ color: 'black', fontFamily: 'Montserrat-Bold', fontSize: 20, marginLeft: 10 }}>
-                            444 19 84
-                        </Text>
-                    </TouchableOpacity>
-
-                    {/* Çizgi */}
-                    <View style={{ height: 1, backgroundColor: '#ccc', width: '100%' }} />
-
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-around',
-                            paddingHorizontal: 10,
-                            paddingVertical: 30
-                        }}
-                    >
-                        <Icon name="facebook" size={25} color="#4267B2" style={{ fontSize: 40 }} />
-                        <Icon name="instagram" size={25} color="#C13584" style={{ fontSize: 40 }} />
-                        <Icon name="twitter" size={25} color="#1DA1F2" style={{ fontSize: 40 }} />
-                        <Icon name="youtube" size={25} color="#FF0000" style={{ fontSize: 40 }} />
-                    </View>
-
-                </Animated.View>
+        {/* ☰ MENU */}
+        <Pressable onPress={() => navigation.openDrawer()}>
+          <Icon name="segment" size={30} color="black" />
+        </Pressable>
+      </View>
+    </View>
+                
 
 
-
-                {isOpen && (
-                    <Animated.View
-                        style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            backgroundColor: 'black',
-                            opacity: fadeAnim,
-                            zIndex: 1,
-                        }}
-                    />
-                )}
-
+          
                 <ImageBackground
                     source={require('../assets/zeytinburnu-back.png')}
                     style={styles.imageBackground}
@@ -607,8 +729,8 @@ export default function HomeScreen({ navigation }) {
                                             <Text style={styles.weatherUnit}>C</Text>
                                         </View>
                                     </View>
-                                    <Text style={styles.weatherDesc}>{item.description}</Text>
-                                    <Text style={styles.baslik}>{item.ilce}, Istanbul</Text>
+                                    <Text style={styles.weatherDesc}>{capitalizeWords(item.description)}</Text>
+                                    <Text style={styles.baslik}>{capitalizeWords(item.ilce)}, Istanbul</Text>
                                 </View>
                             ))}
                         </View>
@@ -617,7 +739,7 @@ export default function HomeScreen({ navigation }) {
                         <Pressable onPress={() => navigation.navigate("Arama")}>
                             <View style={styles.araButon}>
                                 <Text style={styles.araText}>Uygulamada Ara</Text>
-                                <Icon name="magnify" size={30} color="rgba(0, 0, 0, 0.2)" />
+                                <Icon name="magnify" size={30} color="rgba(0, 0, 0, 0.5)" />
                             </View>
                         </Pressable>
 
@@ -648,11 +770,11 @@ export default function HomeScreen({ navigation }) {
                 </ImageBackground>
                 <View >
                     <View style={{ justifyContent: "space-between", flexDirection: "row", paddingHorizontal: 20, marginTop: 30, alignItems: "center", }}>
-                        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", width: 250 }}>
+                        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", }}>
                             <Text style={{ flexShrink: 1, fontSize: 18, fontFamily: "Montserrat-Bold", marginRight: 1 }}>Sık Kullanılanlar</Text>
                         </View>
                         <Pressable onPress={() => setEditModalVisible(true)}>
-                            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", width: 120 }}>
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", }}>
                                 <Text style={{ flexShrink: 1, fontSize: 14, fontFamily: "Montserrat-Bold", textDecorationLine: "underline", color: "rgba(0, 0, 0, 0.4)", marginRight: 1, textAlign: "right" }}>Düzenle</Text>
                             </View>
                         </Pressable>
@@ -731,7 +853,7 @@ export default function HomeScreen({ navigation }) {
                                                             ) : null;
                                                         })()}
                                                     </View>
-                                                    <Text style={{ color: 'black', fontFamily: "Montserrat-Bold", fontSize: 18, paddingRight: 8 }}>
+                                                    <Text style={{ color: 'black', fontFamily: "Montserrat-Bold", fontSize: 16, paddingRight: 8 }}>
                                                         {BUTTONS.find(b => b.id === btn.id)?.title ?? ''}
                                                     </Text>
 
@@ -768,11 +890,11 @@ export default function HomeScreen({ navigation }) {
 
                 <View >
                     <View style={{ justifyContent: "space-between", flexDirection: "row", paddingHorizontal: 20, marginTop: 30, alignItems: "center", }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", width: 250 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center"}}>
                             <Text style={{ fontSize: 18, fontFamily: "Montserrat-Bold", marginRight: 1 }}>Güncel Haberler</Text>
                         </View>
                         <Pressable onPress={() => navigation.navigate("tumHaberler")}>
-                            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", width: 120 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
                                 <Text style={{ fontSize: 14, fontFamily: "Montserrat-Bold", textDecorationLine: "underline", color: "rgba(0, 0, 0, 0.4)", marginRight: 1, textAlign: "right" }}>Tümünü Gör</Text>
                             </View>
                         </Pressable>
@@ -814,8 +936,8 @@ export default function HomeScreen({ navigation }) {
 
                         <View style={{ justifyContent: "space-between", flexDirection: "row", marginVertical: 20, alignItems: "center", }}>
                             <Text style={{ fontSize: 18, fontFamily: "Montserrat-Bold", marginRight: 1 }}>Kıraathaneler</Text>
-                            <Pressable onPress={() => navigation.navigate("tumKıraathaneler")}>
-                                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", width: 120, }}>
+                            <Pressable onPress={() => navigation.navigate("tumKiraathaneler")}>
+                                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end",}}>
                                     <Text style={{ fontSize: 14, fontFamily: "Montserrat-Bold", textDecorationLine: "underline", color: "rgba(0, 0, 0, 0.4)", marginRight: 1, textAlign: "right" }}>Tümünü Gör</Text>
                                 </View>
 
@@ -952,7 +1074,6 @@ export default function HomeScreen({ navigation }) {
 
 
 
-
                 </View>
             </ScrollView>
 
@@ -1048,11 +1169,8 @@ export default function HomeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
     container: {
-        flex: 1,
-        alignItems: 'center',
         backgroundColor: '#fbfbfb',
         minHeight: SCREEN_HEIGHT,
-        minWidth: SCREEN_WIDTH
     },
     kaydirici: {
         paddingVertical: 10,
@@ -1176,7 +1294,7 @@ const styles = StyleSheet.create({
         shadowRadius: 3.84,
     },
     araText: {
-        color: "rgba(0, 0, 0, 0.4)",
+        color: "rgba(0, 0, 0, 0.7)",
         fontFamily: 'Montserrat-Regular',
         marginRight: 1
 
@@ -1307,7 +1425,7 @@ const styles = StyleSheet.create({
         marginTop: 10,
     },
     haberCard: {
-        width: 300,
+        width: SCREEN_WIDTH * 0.7, // Adjust width to be a percentage of screen width
         height: 330,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -1318,7 +1436,7 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     haberPicContainer: {
-        width: 300,
+        width: '100%', // Use 100% of parent width
         height: 200,
         overflow: "hidden",
         backgroundColor: "lightgrey",
@@ -1350,7 +1468,8 @@ const styles = StyleSheet.create({
         fontSize: 16,
     },
     kiraathaneler: {
-        paddingHorizontal: 20
+        paddingHorizontal: 20,
+        width: "100%", // Added to prevent overflow
     },
     kiraathanelerCard: {
         backgroundColor: "#fbfbfb",
@@ -1362,7 +1481,8 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.25,
         shadowRadius: 4,
         elevation: 5,
-        minHeight: 100
+        minHeight: 100,
+        width: "100%" // Set to 100% to prevent overflow
     },
     overlay: {
         position: 'absolute',
@@ -1381,7 +1501,7 @@ const styles = StyleSheet.create({
         color: "rgb(255, 64, 64)"
     },
     etkinlikCard: {
-        width: 220,
+        width: SCREEN_WIDTH * 0.6, // Adjust width to be a percentage of screen width
         height: 370,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -1392,8 +1512,8 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     etkinlikPicContainer: {
-        width: 220,
-        height: 300,
+        width: "100%", // Use 100% of parent width
+        height: 270,
         overflow: "hidden",
         backgroundColor: "lightgrey",
         borderRadius:10,
@@ -1424,4 +1544,22 @@ const styles = StyleSheet.create({
     },
     title: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
     description: { fontSize: 16, marginBottom: 20 },
+    badge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    backgroundColor: 'red',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+
 });

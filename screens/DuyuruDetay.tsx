@@ -156,7 +156,7 @@ export default function DuyuruDetay() {
   return (
     <View style={styles.container}>
       <View style={{
-        height: Platform.OS === "android" ? 70 : 100,
+        height: Platform.OS === "android" ? 90 : 100,
         paddingTop: Platform.OS === 'android' ? 30 : 30,
         width: "100%",
         paddingHorizontal: 20, flexDirection: "row", shadowColor: '#000',

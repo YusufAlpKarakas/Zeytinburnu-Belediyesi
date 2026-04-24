@@ -38,18 +38,31 @@ export const usePushNotification = () => {
     });
 
     // 1. Bildirim Alındığında Dinleyici:
-    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
-      console.log('usePushNotification: Bildirim alındı (received):', notification);
-      setReceivedNotification(notification);
-      saveNotificationToStorage(notification);
-    });
+notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
+  console.log('bildirim geldi');
+  console.log('Raw notification objesi:', notification);
+  console.log('notification.request.content:', notification.request.content);
+  console.log('notification.request.content.title:', notification.request.content.title);
+  console.log('notification.request.content.body:', notification.request.content.body);
+  console.log('notification.request.identifier:', notification.request.identifier);
+  
+  setReceivedNotification(notification);
+  saveNotificationToStorage(notification);
+});
+
 
     // 2. Bildirim Yanıtı Alındığında Dinleyici:
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log('usePushNotification: Bildirim yanıtı alındı (response - tıklandı):', response);
-      setNotificationResponse(response);
-      saveNotificationToStorage(response.notification); 
-    });
+responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
+  console.log('bildirime tıkladım');
+  console.log('Raw response objesi:', response);
+  console.log('response.notification.request.content:', response.notification.request.content);
+  console.log('response.notification.request.content.title:', response.notification.request.content.title);
+  console.log('response.notification.request.content.body:', response.notification.request.content.body);
+  
+  setNotificationResponse(response);
+  saveNotificationToStorage(response.notification);
+});
+
 
     // Temizleme fonksiyonu: Bileşen unmount edildiğinde dinleyicileri kaldırır.
     return () => {

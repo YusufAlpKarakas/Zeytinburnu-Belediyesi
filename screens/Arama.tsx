@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -29,9 +29,20 @@ export default function SearchScreen() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
 
+  // 🔑 Input referansı
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    // ekran açıldığında direkt focus olsun
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
+
   const fetchPage = async (pageToFetch = 1, append = false) => {
     if (!searchTerm.trim()) {
-      alert("Lütfen arama terimi giriniz.");
+      // ❌ alert yok, sadece durdur
       return;
     }
 
@@ -119,7 +130,7 @@ export default function SearchScreen() {
     <View style={{ flex: 1, alignItems: "center", backgroundColor: "#fbfbfb" }}>
       <View
         style={{
-          height: Platform.OS === "android" ? 70 : 100,
+          height: Platform.OS === "android" ? 90 : 100,
           paddingTop: Platform.OS === "android" ? 30 : 40,
           width: "100%",
           paddingHorizontal: 20,
@@ -150,6 +161,7 @@ export default function SearchScreen() {
 
       <View style={styles.searchBox}>
         <TextInput
+          ref={inputRef} // 🔑 burada focus olacak
           style={styles.input}
           placeholder="Arama yapınız..."
           value={searchTerm}
@@ -225,7 +237,6 @@ export default function SearchScreen() {
           </View>
         </View>
       </Modal>
-
     </View>
   );
 }
@@ -311,7 +322,7 @@ const styles = StyleSheet.create({
     height: "100%",
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
-    resizeMode:"contain"
+    resizeMode: "contain",
   },
 
   modalContent: {

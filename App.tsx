@@ -3,17 +3,16 @@ import { NavigationContainer, useNavigationContainerRef } from '@react-navigatio
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { Linking, Alert, Platform, View, Text, FlatList, StyleSheet } from 'react-native';
-
-
+import { Linking, Alert, Platform, View, Text, FlatList, StyleSheet,ActivityIndicator } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePushNotification } from './services/NotificationService';
-
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 // Sayfalar
 import Home from './screens/Home';
 import Page from './screens/deneme';
 import Haberler from './screens/Haberler';
 import tumHaberler from './screens/tumHaberler';
-import tumKıraathaneler from './screens/tumKıraathaneler';
+import tumKiraathaneler from './screens/tumKiraathaneler';
 import KıraathaneDetay from './screens/KıraathaneDetay';
 import EtkinlikDetay from './screens/etkinliklerDetay';
 import TumEtkinlikler from './screens/TumEtkinlikler';
@@ -37,6 +36,7 @@ import Kameralar from './screens/Kameralar';
 import Hakkında from './screens/Hakkında';
 import Arama from './screens/Arama';
 import Bildirimler from './screens/Bildirimler';
+import { useNotification } from './src/notifications/useNotification';
 
 
 function EBelediyeScreen({ navigation }) {
@@ -99,7 +99,7 @@ function DrawerScreens() {
         }}
       />
       <Drawer.Screen
-        name="BelediyeBaskani"
+        name="Belediye Başkanı"
         component={BelediyeBaskani}
         options={{
           drawerIcon: ({ color, size }) => (
@@ -107,15 +107,7 @@ function DrawerScreens() {
           ),
         }}
       />
-      <Drawer.Screen
-        name="ZKart QR"
-        component={Zqr}
-        options={{
-          drawerIcon: ({ color, size }) => (
-            <Icon name="qrcode" color={"rgb(212, 0, 0)"} size={30} />
-          ),
-        }}
-      />
+
       <Drawer.Screen
         name="E-Belediye"
         component={EBelediyeScreen}
@@ -163,7 +155,7 @@ function DrawerScreens() {
       />
       <Drawer.Screen
         name="Millet Kıraathaneleri"
-        component={tumKıraathaneler}
+        component={tumKiraathaneler}
         options={{
           drawerIcon: ({ color, size }) => (
             <Icon name="library" color={"rgb(212, 0, 0)"} size={30} />
@@ -233,146 +225,19 @@ function DrawerScreens() {
           ),
         }}
       />
-      <Drawer.Screen
-        name="yürü"
-        component={YuruKazan}
-        options={{
-          drawerIcon: ({ color, size }) => (
-            <Icon name="newspaper-variant" color={"blue"} size={30} />
-          ),
-        }}
-      />
     </Drawer.Navigator>
   );
 }
 
 // Ana uygulama bileşeni
 export default function App() {
-  const { expoPushToken, receivedNotification, notificationResponse } = usePushNotification();
-  const [deviceList, setDeviceList] = useState([]);
-  const [isLoadingDevices, setIsLoadingDevices] = useState(false);
-  const [deviceListError, setDeviceListError] = useState(null);
 
   const navigationRef = useNavigationContainerRef();
 
-  const getRawToken = (fullExpoToken) => {
-    const match = fullExpoToken.match(/\[(.*?)\]/);
-    return match ? match[1] : fullExpoToken;
-  };
-
-  // Push token'ı backend'e gönderecek fonksiyon
-  const sendTokenToBackend = async (fullExpoToken) => {
-    const tokenToSend = getRawToken(fullExpoToken);
-    const platformName = Platform.OS === 'ios' ? 'IOS' : 'ANDROID';
-    const apiUrl = `https://api.zeytinburnu.bel.tr:17443/v1/cihazlar/index?token=${tokenToSend}&platform=${platformName}`;
-
-    try {
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        console.log('Push Token başarıyla backend\'e POST edildi.');
-        const responseData = await response.json();
-        console.log('Backend yanıtı:', responseData);
-      } else {
-        const errorText = await response.text();
-        console.error(`Push Token backend\'e gönderilirken hata oluştu: ${response.status} ${response.statusText} - Yanıt: ${errorText}`);
-        Alert.alert("Hata", "Bildirim token'ı sunucuya gönderilirken bir sorun oluştu.");
-      }
-    } catch (error) {
-      console.error('API çağrısı sırasında hata:', error);
-      Alert.alert("Hata", "Sunucuya bağlanırken bir sorun oluştu.");
-    }
-  };
-
-  // Cihaz listesini backend'den çekecek fonksiyon
-  const fetchDeviceList = async () => {
-    setIsLoadingDevices(true);
-    setDeviceListError(null);
-    const apiUrl = 'https://api.zeytinburnu.bel.tr:17443/v1/cihazlar/index';
-
-    try {
-      const response = await fetch(apiUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data && data.cihazlar) {
-          setDeviceList(data.cihazlar);
-          console.log('Cihaz listesi başarıyla çekildi:', data.cihazlar);
-        } else {
-          console.warn('Cihaz listesi API yanıtında bulunamadı veya format hatalı.');
-          setDeviceListError('Cihaz listesi alınamadı veya format hatalı.');
-        }
-      } else {
-        const errorText = await response.text();
-        console.error(`Cihaz listesi çekilirken hata oluştu: ${response.status} ${response.statusText} - Yanıt: ${errorText}`);
-        setDeviceListError(`Cihaz listesi çekilirken hata oluştu: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Cihaz listesi API çağrısı sırasında hata:', error);
-      setDeviceListError('Cihaz listesi çekilirken ağ hatası oluştu.');
-    } finally {
-      setIsLoadingDevices(false);
-    }
-  };
-
-
-  useEffect(() => {
-    if (expoPushToken) {
-      console.log('Uygulama başlatıldığında alınan Expo Push Token (tam):', expoPushToken);
-      console.log('Uygulama başlatıldığında alınan Expo Push Token (ham):', getRawToken(expoPushToken));
-      sendTokenToBackend(expoPushToken);
-    }
-  }, [expoPushToken]);
-
-  useEffect(() => {
-    if (receivedNotification) {
-      console.log('App.js: Ön planda bildirim alındı:', receivedNotification);
-      Alert.alert(
-        receivedNotification.request.content.title || 'Yeni Bildirim',
-        receivedNotification.request.content.body || 'Uygulamanızdan bir mesajınız var.'
-      );
-    }
-  }, [receivedNotification]);
-
-  // Kullanıcı bir bildirime tıkladığında 
-  useEffect(() => {
-    if (notificationResponse) {
-      console.log("App.js: Bildirim yanıtı alındı (kullanıcı tıkladı):", notificationResponse);
-      const { data } = notificationResponse.notification.request.content;
-
-      if (data && data.screen && data.id) {
-        console.log(`App.js: Bildirimden gelen sayfa: ${data.screen}, ID: ${data.id}`);
-        if (navigationRef.isReady()) {
-          navigationRef.current?.navigate(data.screen, { id: data.id });
-        } else {
-          console.warn("App.js: Navigation container henüz hazır değil, bildirim navigasyonu bekletiliyor.");
-        }
-      } else {
-        console.log('App.js: Bildirimde yönlendirilecek sayfa bilgisi veya ID bulunmuyor.');
-      }
-
-      if (data && data.refreshDevices === 'true') {
-        console.log('App.js: Bildirim, cihaz listesini yenileme isteği içeriyor.');
-        fetchDeviceList();
-      }
-    }
-  }, [notificationResponse, navigationRef]);
-
-  useEffect(() => {
-    fetchDeviceList();
-  }, []);
+  useNotification(); 
 
   return (
+  <GestureHandlerRootView style={{ flex: 1 }}>
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator initialRouteName="DrawerScreens">
         <Stack.Screen
@@ -382,12 +247,12 @@ export default function App() {
         />
         {/* GenericDetailLoader kaldırıldığı için burada tanımına gerek yok */}
         {/* <Stack.Screen name="GenericDetailLoader" component={GenericDetailLoader} options={{ headerShown: false }} /> */}
-
         {/* Diğer Stack ekranları - Tüm bu ekranların artık doğrudan ID parametresi beklediğinden emin olun! */}
         <Stack.Screen name="Home" component={Home} options={{ headerShown: false }} />
         <Stack.Screen name="Haberler" component={Haberler} options={{ headerShown: false }} />
         <Stack.Screen name="tumHaberler" component={tumHaberler} options={{ headerShown: false }} />
         <Stack.Screen name="KıraathaneDetay" component={KıraathaneDetay} options={{ headerShown: false }} />
+        <Stack.Screen name="tumKiraathaneler" component={tumKiraathaneler} options={{ headerShown: false }} />
         <Stack.Screen name="etkinliklerDetay" component={EtkinlikDetay} options={{ headerShown: false }} />
         <Stack.Screen name="TumEtkinlikler" component={TumEtkinlikler} options={{ headerShown: false }} />
         <Stack.Screen name="BelediyeBaskani" component={BelediyeBaskani} options={{ headerShown: false }} />
@@ -410,9 +275,8 @@ export default function App() {
         <Stack.Screen name="Arama" component={Arama} options={{ headerShown: false }} />
         <Stack.Screen name="Bildirimler" component={Bildirimler} options={{ headerShown: false }} />
       </Stack.Navigator>
-
-
     </NavigationContainer>
+        </GestureHandlerRootView>
   );
 }
 

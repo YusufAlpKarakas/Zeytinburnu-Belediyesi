@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: "rgb(248, 248, 248)", },
 
     header: {
-        height: Platform.OS === 'android' ? 70 : 100,
+        height: Platform.OS === 'android' ? 90 : 100,
         paddingTop: Platform.OS === 'android' ? 30 : 50,
         paddingHorizontal: 20,
         flexDirection: 'row',

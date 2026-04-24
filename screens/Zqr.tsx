@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Button, TouchableOpacity, Platform } from 'react-native';
-import * as Crypto from 'expo-crypto';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, Alert } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
@@ -8,10 +7,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 export default function Zqr() {
   const [qrValue, setQrValue] = useState('');
-  const [countdown, setCountdown] = useState(60);
+  const [countdown, setCountdown] = useState(20);
+  const [alertShown, setAlertShown] = useState(false); // alert bir kez gösterilsin diye
   const navigation = useNavigation();
 
-  // Giriş kontrolü
+  // Login kontrolü
   useEffect(() => {
     const checkLogin = async () => {
       const token = await AsyncStorage.getItem('token');
@@ -22,30 +22,83 @@ export default function Zqr() {
         });
       }
     };
-
     checkLogin();
   }, []);
 
+  // QR Oluşturma
   const generateQR = async () => {
-    const time = Date.now();
-    const random = Math.random().toString(36).substring(2);
-    const content = `qr-${time}-${random}`;
-    const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, content);
-    setQrValue(hash);
-    setCountdown(60);
+    try {
+      const token = await AsyncStorage.getItem('token');
+      if (!token) return;
+
+      const formData = new FormData();
+      formData.append('token', token);
+
+      const response = await fetch(
+        'https://api.zeytinburnu.bel.tr:17443/v1/sosyaltesis/qr-olustur',
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+      if (data.hata === 0 && data.veri) {
+        setQrValue(data.veri.qr_kod);
+        setCountdown(20); // her yenilemede tekrar 20 saniye
+      } else {
+        setQrValue('');
+        setCountdown(0);
+        showAlertOnce();
+      }
+    } catch (err) {
+      console.error('QR oluşturulamadı:', err);
+      setQrValue('');
+      setCountdown(0);
+      showAlertOnce();
+    }
   };
 
-  // Sayacı her saniye azalt, 0 olunca dur
+  // Alert sadece bir kere gösterilsin
+const showAlertOnce = () => {
+  if (!alertShown) {
+    setAlertShown(true);
+    Alert.alert(
+      'Hata',
+      'QR kod alınamadı.Yeni bir cihazla giriş yapıyorsunuz lütfen tekrar giriş yapın ve uygulamayı kapatıp tekrar açın.',
+      [
+        {
+          text: 'Tamam',
+          onPress: async () => {
+            // Tokeni silerek oturumu kapat
+            await AsyncStorage.removeItem('token');
+            navigation.replace('Login');
+          },
+        },
+      ],
+      { cancelable: false }
+    );
+  }
+};
+
+
+  // 20 saniyede bir QR yenile
   useEffect(() => {
-    const countdownInterval = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(countdownInterval);
+    generateQR(); // ilk açılışta çalıştır
+
+    const qrInterval = setInterval(() => {
+      generateQR();
+    }, 20000); // 20 saniye
+
+    return () => clearInterval(qrInterval);
   }, []);
 
-  // Sayfa ilk açıldığında QR oluştur
+  // Sayaç (ekranda göstermek için)
   useEffect(() => {
-    generateQR();
+    const countdownInterval = setInterval(() => {
+      setCountdown((prev) => (prev > 0 ? prev - 1 : 20));
+    }, 1000);
+    return () => clearInterval(countdownInterval);
   }, []);
 
   return (
@@ -59,18 +112,14 @@ export default function Zqr() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>ZKart QR</Text>
       </View>
+
       <Text style={styles.title}>QR Kod</Text>
+
       <View style={styles.qrWrapper}>
         {qrValue ? <QRCode value={qrValue} size={250} /> : <Text>Yükleniyor...</Text>}
       </View>
-      <Text style={styles.timer}>
-        {countdown > 0
-          ? `Yeni QR için: ${countdown} saniye`
-          : 'Yeni QR oluşturmak için butona basın.'}
-      </Text>
-      {countdown === 0 && (
-        <Button title="Yeni QR Oluştur" onPress={generateQR} />
-      )}
+
+      <Text style={styles.timer}>Yeni QR için: {countdown} saniye</Text>
     </View>
   );
 }
@@ -85,10 +134,10 @@ const styles = StyleSheet.create({
   },
   title: {
     color: 'grey',
-    fontFamily: "Montserrat-Bold",
+    fontFamily: 'Montserrat-Bold',
     fontSize: 20,
     marginBottom: 20,
-    marginTop: 20
+    marginTop: 20,
   },
   qrWrapper: {
     backgroundColor: '#fff',
@@ -100,11 +149,10 @@ const styles = StyleSheet.create({
     color: 'grey',
     fontSize: 16,
     marginBottom: 10,
-    fontFamily: "Montserrat-Regular"
-
+    fontFamily: 'Montserrat-Regular',
   },
   header: {
-    height: Platform.OS === 'android' ? 70 : 100,
+    height: Platform.OS === 'android' ? 90 : 100,
     paddingTop: Platform.OS === 'android' ? 30 : 40,
     width: '100%',
     paddingHorizontal: 20,
@@ -117,9 +165,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 6,
     zIndex: 1,
-  },
-  backButton: {
-    paddingRight: 15,
   },
   headerTitle: {
     fontFamily: 'Montserrat-Regular',
